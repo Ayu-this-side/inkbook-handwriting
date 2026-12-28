@@ -1,0 +1,10 @@
+__pycache__/
+.venv/
+*.npz
+*.png
+*.jpg
+*.jpeg
+*.pdf
+!Sample.pdf
+.env
+data/

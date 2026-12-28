@@ -1,0 +1,51 @@
+﻿# Inkbook
+
+Inkbook is a local Flask app that turns an editable transcript into a ruled, handwritten PDF. Start with a scan or type your own text. A printed sample sheet is enough to try the app without training a neural network.
+
+## Run locally
+
+Use Python 3.13 from the project directory. On Windows, run these commands in PowerShell.
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe app.py
+```
+
+Open [Inkbook](http://127.0.0.1:5129). On macOS or Linux use .venv/bin/python in place of the Windows interpreter path.
+
+1. Print [Sample.pdf](Sample.pdf). Write one character per box in dark ink. Scan upright and crop to the paper edges.
+2. Upload the completed sheet in the first field. Multiple sheets add variations.
+3. Upload a PDF, PNG or JPEG and select **Read file**, or type into the transcript box. Reading a file replaces the transcript.
+4. Correct recognition errors, select **Make PDF**, then review and save the result.
+
+The app accepts up to 40 MB per request, 20 pages per PDF and 12,000 transcript characters. OCR can misread cursive. Equations, diagrams and the source layout are not reconstructed.
+
+## Optional neural profile
+
+The public repository contains the training code and example annotations. Personal photos, extracted handwriting and trained weights are excluded. Training requires manual annotation and is specific to the page layout.
+
+- Put your own notebook images in the data folder as page-1.png, page-2.png and so on. Use consecutive page numbers.
+- Replace the labels in train.py and extra.txt with your own rows. Each row gives a page number, baseline in pixels, scale relative to a 30-pixel writing height, then space-separated word:left:right intervals. Coordinates start at the top left. For example, `1 343 1 Use:166:212` labels one word on the first page. Keep extra.txt empty if unused.
+- Put a separate image in data/alphabet.png. Adjust the column centers, baselines and crop exceptions in alphabet.py to your image. The three columns contain lowercase letters, uppercase letters, and digits with punctuation in the order defined by chars. This custom image uses a different layout from Sample.pdf.
+
+With the project environment active, run the following from the repository root.
+
+```sh
+python -m pip install torch
+python alphabet.py
+# Inspect glyphcheck.png and adjust crops before continuing.
+python train.py
+python neural.py
+python demo.py
+```
+
+Training overwrites local model files. Back up any existing profile first. The segmentation step fits letter widths and finds cuts through low-ink regions. The neural network learns to predict character images using neighboring letters. The renderer reuses sampled whole words when available and generates unfamiliar words character by character. Joins and stroke quality can vary.
+
+Restart the server with natural.npz and decoder.npz beside app.py. Leave the sample field empty to use the local model. The demo exports Example.pdf and a cropped preview.
+
+## Checks and privacy
+
+Run `python test_app.py` for a synthetic sheet, multipage PDF export and OCR smoke checks. Inspect the printed OCR results and preview.png. This does not measure handwriting similarity.
+
+The development server runs on localhost. Keep personal samples and model files private. Only process material you have permission to use.

@@ -1,0 +1,77 @@
+import numpy as np, re, cv2
+from PIL import Image
+from collections import defaultdict
+from pathlib import Path
+from functools import lru_cache
+
+ROOT=Path(__file__).parent
+
+@lru_cache
+def model():
+    with np.load(ROOT/'decoder.npz') as d:
+        return dict(d)
+
+@lru_cache(maxsize=4096)
+def predict(c,left='',right=''):
+    m=model()
+    ids=['']+m['chars'].tolist()
+    a=m['0.weight'][[ids.index(i) for i in (c,left,right)]].flatten()
+    for layer in ('2','4','6'):
+        a=np.einsum('ij,j->i',m[layer+'.weight'],a)+m[layer+'.bias']
+        if layer!='6':a=a/(1+np.exp(-a.clip(-50,50)))
+    return (1/(1+np.exp(-a.clip(-50,50)))).reshape(49,16)
+
+@lru_cache
+def load():
+    bank=defaultdict(list)
+    with np.load(ROOT/'natural.npz') as data:
+        for key in data.files:
+            w=key.split('_')[0]
+            if key=='widths' or len(w)<2:continue
+            g=data[key]
+            if not any(c in "gjpqyfQ" for c in w):g[35:]=0
+            if not any(c.isupper() or c in "bdfhijklt" for c in w):g[:11]=0
+            g[:4]=0
+            n,ids,stats,_=cv2.connectedComponentsWithStats((g>32).astype(np.uint8))
+            for k in range(1,n):
+                x,y,w0,h,area=stats[k]
+                if area<3 or y+h<8 or y>32:g[ids==k]=0
+            rows=np.where((g>85).sum(1)>max(1,g.shape[1]*.095))[0]
+            if len(rows):
+                shift=int(np.clip(30-rows[-1],-2,6))
+                g=np.roll(g,shift,axis=0)
+                if shift>0:g[:shift]=0
+            bank[w].append(g)
+        widths=dict(zip(model()['chars'],model()['width']))
+        for c in widths:bank[c]=[]
+    return bank,widths
+
+def generate(token,rng):
+    widths=load()[1]
+    parts=[]
+    for j,c in enumerate(token):
+        a=predict(c)
+        if len(token)>1:
+            b=predict(c,token[j-1] if j else '',token[j+1:j+2])
+            overlap=np.minimum(a,b).sum()/max(1,np.maximum(a,b).sum())
+            if overlap>.32:a=.72*a+.28*b
+        w=round(widths[c]*rng.uniform(2.84,3.12))
+        g=cv2.resize(a,(w,147),interpolation=cv2.INTER_CUBIC)
+        g=.56*g+.44*cv2.dilate(g,np.ones((3,3),np.uint8))
+        g[:9]=0
+        g=np.sqrt(np.maximum(g-.012,0))
+        g=np.roll(g,rng.randint(-2,2),axis=0)
+        parts.append(np.clip((g-.025)*410,0,255).astype('uint8'))
+        parts.append(np.zeros((147,rng.randint(2,4)),np.uint8))
+    return np.hstack(parts)
+
+def render(word,rng):
+    bank,_=load()
+    result=[]
+    for token in re.findall('[a-zA-Z]+|.',word):
+        if bank.get(token):
+            g=rng.choice(bank[token])
+            result.append(cv2.resize(g,None,fx=3,fy=3,interpolation=cv2.INTER_CUBIC))
+        else:
+            result.append(generate(token,rng))
+    return Image.fromarray(np.hstack(result))

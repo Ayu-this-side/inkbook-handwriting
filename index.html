@@ -1,0 +1,47 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Inkbook</title>
+<style>
+body{background:#f6f5ef;color:#183936;font:16px/1.5 system-ui;margin:5vh auto;width:min(94%,1120px)}main{display:grid;grid-template-columns:4fr 5fr;gap:24px}section{padding:24px;background:white;border:1px solid #dedfd7;border-radius:18px}h1{font:48px Georgia;margin:14px 0}h2{font-size:18px;margin:0 0 8px}p{color:#516862;font-size:14px}hr{border:0;border-top:1px solid #ddd;margin:24px 0}button,a{font-weight:bold;color:#12685c}button{border:0;padding:12px 18px;border-radius:8px;cursor:pointer}button.primary{background:#106457;color:white}input,textarea{display:block;box-sizing:border-box;width:100%;padding:12px;border:1px solid #ccd7d1;border-radius:8px;margin:14px 0}textarea{font:16px/1.55 system-ui;resize:vertical}iframe{width:100%;height:700px;border:0}small{letter-spacing:2px;font-weight:bold}#empty{padding:120px 10%;text-align:center;font:italic 25px/36px Georgia;color:#395884;background:repeating-linear-gradient(transparent 0 35px,#dae4ee 35px 36px)}@media(max-width:800px){main{display:block}section{margin-bottom:16px}}
+</style>
+<small>INKBOOK &nbsp; / &nbsp; LOCAL WORKSPACE</small><h1>Write in your own hand</h1>
+<main><section><h2>1 &nbsp; Your handwriting</h2><p>Leave this empty if you have trained a local profile. Otherwise upload a completed <a href="/sheet">sample sheet</a>.</p>
+<input id="samples" aria-label="Filled sheets" type=file multiple accept=".pdf,.png,.jpg,.jpeg">
+<hr><h2>2 &nbsp; Assignment</h2><p>Choose a PDF, JPEG or PNG, or type directly below. Reading a file replaces the text.</p>
+<input id="source" aria-label="Assignment" type=file accept=".pdf,.png,.jpg,.jpeg">
+<button id="read">Read file</button>
+<p>Check each line carefully. Cursive, equations and diagrams may be missed.</p>
+<textarea id="words" aria-label="Transcript" rows="8" maxlength="12000" placeholder="Review or enter your text here"></textarea>
+<button class="primary" id="write">Make PDF</button><p id="status" role="status"></p></section>
+<section><h2>Page preview &nbsp; <a id="save" hidden download="Handwriting.pdf">Save PDF</a></h2><p id="empty">Your handwritten pages<br>will appear here.</p><iframe hidden title="Output PDF" id="view"></iframe></section></main>
+<script>
+const el=id=>document.getElementById(id)
+async function run(mode){
+ let data=new FormData(), msg=el('status')
+ if(mode==='read'){
+ if(!el('source').files.length)return msg.textContent='Choose an assignment first.'
+ data.append('source',el('source').files[0])
+ }else{
+
+ for(let f of el('samples').files)data.append('sample',f)
+ data.append('text',el('words').value)
+ }
+ msg.textContent='Processing locally…'
+ el('read').disabled=el('write').disabled=true
+ try{
+ let r=await fetch('/'+mode,{method:'POST',body:data})
+ if(!r.ok)throw Error((await r.json()).error)
+ if(mode==='read'){
+ let t=(await r.json()).text
+ if(!t.trim())throw Error('No text found. Try a clearer scan or type the text.')
+ el('words').value=t
+ msg.textContent='Review the transcript before making your PDF.'
+ }else{
+ if(el('view').src)URL.revokeObjectURL(el('view').src)
+ el('view').src=el('save').href=URL.createObjectURL(await r.blob())
+ el('view').hidden=el('save').hidden=false
+ el('empty').hidden=true
+ msg.textContent='PDF ready. Check the preview before saving.'
+ }
+ }catch(e){msg.textContent=e.message}finally{el('read').disabled=el('write').disabled=false}
+}
+for(let mode of ['read','write'])el(mode).onclick=()=>run(mode)
+</script></html>
