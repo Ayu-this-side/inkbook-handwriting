@@ -66,3 +66,13 @@ Run python cnn.py after preparing aligned.npz, data/alphabet.png and benchmark.n
 ## Standalone RNN
 
 Run python rnn.py with the same prerequisites as cnn.py. The bidirectional vanilla tanh RNN feeds a dense image decoder. It trains separate evaluation and full checkpoints. Run python rnn_compare.py with the other saved benchmark predictions to generate RNN-comparison.png. The local app uses the full model for new words when RNN is selected. Known words may come from the sample library.
+
+## Local tuning experiment
+
+Run `python tune.py` from the project directory with PyTorch and the existing aligned.npz, data/alphabet.png and benchmark.npz. Then run `python search_report.py` to produce validation.csv, test.csv and Preview.png in data/search. Results include input hashes, the PyTorch version and the word split. Rerunning overwrites the search directory's experiment outputs. Restart Inkbook to reload cached weights.
+
+The CPU search uses seed 152, three threads, deterministic PyTorch algorithms, batch size 48 and AdamW. It draws five combinations without replacement from learning rates 0.0015, 0.003, 0.005 and 0.007, alphabet sampling weights 2, 5 and 10, and positive BCE weights 1.25, 1.75, 2.5 and 3.5. It also checks the original benchmark configuration (0.003, 10, 1). Each architecture sees identical candidates and 200, 400 and 600 step checkpoints. The cap is 14,400 search updates, plus up to 8,800 evaluation and final fitting updates. This is a small search, not a global optimum.
+
+Validation uses 30 case-insensitive word types from the development set. Test words come from the previous benchmark. The selection score is thresholded Dice minus 0.05 times the absolute deviation of predicted/target ink area ratio from one, minus 0.5 times mean absolute error. Both masks use a 0.5 threshold. This heuristic discourages flooding the page with ink. It does not measure human judgments of style. The fixed control uses 1,000 updates for each architecture, as in the shared benchmark. The standalone original ANN training script uses a different character-based sampler and schedule. Both selected and control models are retrained on the same development words before test scoring. Final local checkpoints are trained separately with all available examples.
+
+Test scores concern normalized character masks. They exclude PDF postprocessing, saved word retrieval, and letter spacing. Segmentation widths were fitted before splitting, and the test words have been examined in earlier experiments. Use independent pages for a fresh end-to-end assessment. Original and tuned models remain separate.
