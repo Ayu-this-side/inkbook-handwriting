@@ -57,6 +57,43 @@ def replacements():
     if not path.exists():return {}
     with np.load(path) as f:return dict(f)
 
+@lru_cache
+def spacing():
+    path=ROOT/"data/spacing_refs.npz"
+    if not path.exists():return {}
+    import string
+    with np.load(path) as refs:
+        words=refs.files
+        x=np.array([[w.count(c) for c in string.ascii_letters] for w in words],float)
+        # Normalize the photo to the output baseline scale. Regularize rare letters.
+        y=np.array([refs[w].shape[1]*1.18+4*(len(w)-1) for w in words])
+    prior=np.array([3*dict(t=15,s=13,b=14,r=18,p=12).get(c,load()[1][c]) for c in string.ascii_letters])
+    advances=np.linalg.solve(x.T@x+2*np.eye(len(prior)),x.T@y+2*prior)
+    return dict(zip(string.ascii_letters, np.clip(advances/prior,.78,1.24)))
+
+def typeset(parts,token):
+    result=parts[0]
+    for j,right in enumerate(parts[1:],1):
+        if not (token[j-1].islower() and token[j].islower()):
+            result=np.hstack((result,np.zeros((147,2),np.uint8),right))
+            continue
+        # Keep the body of each letter intact, joining only near the writing line.
+        left=result
+        band=slice(73,96)
+        ly,lx=np.where(left[band]>90)
+        ry,rx=np.where(right[band]>90)
+        overlap=min(4,right.shape[1]//6,left.shape[1]//6)
+        result=np.pad(left,((0,0),(0,right.shape[1]-overlap)))
+        start=left.shape[1]-overlap
+        result[:,start:]=np.maximum(result[:,start:],right)
+        if len(lx) and len(rx):
+            l=np.argmax(lx+.17*ly)
+            r=np.argmin(rx-.17*ry)
+            dx=start+rx[r]-lx[l]
+            if 0<dx<11 and abs(ry[r]-ly[l])<9:
+                cv2.line(result,(int(lx[l]),73+int(ly[l])),(start+int(rx[r]),73+int(ry[r])),185,2,cv2.LINE_AA)
+    return result
+
 def generate(token,rng,hybrid=False,tuned=False):
     widths=load()[1]
     if tuned:
@@ -72,6 +109,7 @@ def generate(token,rng,hybrid=False,tuned=False):
             raise ValueError("Unknown sequence model")
         decode = import_module(name).decode
         context=decode(token)
+    factors=spacing() if len(token)>1 else {}
     parts=[]
     for j,c in enumerate(token):
         a=decode(c)[0] if (hybrid or tuned) else predict(c)
@@ -88,15 +126,16 @@ def generate(token,rng,hybrid=False,tuned=False):
         width=widths[c]
         if tuned and name in ("ann","hybrid") and c in replacements():
             width=dict(t=15,s=13,b=14,r=18,p=12)[c]
-        w=round(width*rng.uniform(2.84,3.12))
+        w=round(width*rng.uniform(2.84,3.12)*factors.get(c,1))
         g=cv2.resize(a,(w,147),interpolation=cv2.INTER_CUBIC)
-        g=.56*g+.44*cv2.dilate(g,np.ones((3,3),np.uint8))
+        if not factors:g=.56*g+.44*cv2.dilate(g,np.ones((3,3),np.uint8))
         g[:9]=0
-        g=np.sqrt(np.maximum(g-(.036 if tuned else .012),0))
+        g=np.maximum(g-(.036 if tuned else .012),0)**(.70 if factors else .5)
         g=np.roll(g,rng.randint(-2,2),axis=0)
         parts.append(np.clip((g-.025)*410,0,255).astype('uint8'))
-        parts.append(np.zeros((147,rng.randint(2,4)),np.uint8))
-    return np.hstack(parts)
+        gap=rng.randint(2,4)
+        if not factors:parts.append(np.zeros((147,gap),np.uint8))
+    return typeset(parts,token) if factors else np.hstack(parts)
 
 def render(word,rng,hybrid=False,tuned=False):
     bank,_=load()
