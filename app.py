@@ -69,7 +69,7 @@ def read():
         lines.append("\n".join(item[1] for item in result or []))
     return jsonify(text="\n\n".join(lines))
 
-MODELS = ('ann', 'hybrid', 'cnn')
+MODELS = ('ann', 'hybrid', 'cnn', 'rnn')
 
 @app.post("/write")
 def write():

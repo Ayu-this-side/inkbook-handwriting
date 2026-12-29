@@ -61,3 +61,8 @@ The evaluation uses existing character cuts normalized to 16 by 49 pixels. The c
 ## Standalone CNN
 
 Run python cnn.py after preparing aligned.npz, data/alphabet.png and benchmark.npz. This fits a held-out model for 1,000 updates and a fresh local model for 1,200 updates. A 1D convolution reads neighboring character embeddings and a 2D convolutional decoder generates ink masks. No recurrent layer is used. Run python cnn_compare.py with the previous benchmark files to compare raw predictions, or python check_cnn.py to test PDF generation. Like ANN and CNN + LSTM, the app uses saved words when available and a blend of isolated and contextual predictions for new words.
+
+
+## Standalone RNN
+
+Run python rnn.py with the same prerequisites as cnn.py. The bidirectional vanilla tanh RNN feeds a dense image decoder. It trains separate evaluation and full checkpoints. Run python rnn_compare.py with the other saved benchmark predictions to generate RNN-comparison.png. The local app uses the full model for new words when RNN is selected. Known words may come from the sample library.
