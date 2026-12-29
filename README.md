@@ -82,3 +82,9 @@ Test scores concern normalized character masks. They exclude PDF postprocessing,
 After running the tuning experiment, put a private handwriting photo in data/letter_update.png and its crop annotations in data/letter_boxes.json. For each of the five letters, provide a baseline in pixels and a list of examples. Each example contains the left pixel, right pixel (exclusive), word, and zero-based character index. Include an isolated example for each letter. For example, one entry might be `"t": [217, [[110,179,"t",0],[316,355,"tell",0]]]`. Adjust these coordinates to your photo. The crop extends 68 pixels above the baseline and 12 below it, or 49 below for p.
 
 Run `python update_letters.py` from the project root and restart Inkbook. Select **Tuned** with ANN or CNN + LSTM. Only the selected embedding rows are trained. The renderer uses the replacement masks and widths, bypassing cached words that contain those letters. The script writes to data/letters and preserves the original search checkpoints in data/search. Rerunning starts from the search checkpoints and replaces the previous customizations. Search scores describe the earlier models, before these optional updates.
+
+## Calibrate letter spacing
+
+Place a photo of your writing in `data/letter_update.png`. Use a scale where tall letters are roughly 60 pixels high. In `data/spacing_boxes.json`, map each word to its left, top, right and bottom pixel coordinates, measured from the top left. For example, `{"tell": [310, 145, 447, 243]}` describes one crop. Include several words with different letter combinations.
+
+Run `python calibrate_spacing.py` and restart Inkbook. Generated words use fitted letter widths and closer lowercase joins. Spaces between words and stored whole-word samples are unchanged. The profile stays in `data/spacing_refs.npz`. Move it aside and restart to restore the default spacing. No model retraining is required.
