@@ -56,3 +56,8 @@ On Windows, double-click Start.cmd to open Inkbook on port 5132. Keep its server
 With the original training steps complete and PyTorch installed, run `python hybrid.py`, then `python compare.py`. The first command fits fresh comparison models using one fixed word split and saves predictions to benchmark.npz. It then trains the full bidirectional LSTM with a convolutional image decoder in data/hybrid.pt. The original ANN stays in decoder.npz. The second command prints errors and ink overlap and creates Comparison.png.
 
 The evaluation uses existing character cuts normalized to 16 by 49 pixels. The cuts were prepared before splitting, so these are generator-only scores, not independent page tests. The two comparison models use the same word split, batch size and update count. The first six distinct test words of length four through eight are displayed. The bottom rows use the full models with word retrieval disabled. In the app, the local model selector changes generation for words absent from the saved word library. Uploaded sample sheets bypass both models.
+
+
+## Standalone CNN
+
+Run python cnn.py after preparing aligned.npz, data/alphabet.png and benchmark.npz. This fits a held-out model for 1,000 updates and a fresh local model for 1,200 updates. A 1D convolution reads neighboring character embeddings and a 2D convolutional decoder generates ink masks. No recurrent layer is used. Run python cnn_compare.py with the previous benchmark files to compare raw predictions, or python check_cnn.py to test PDF generation. Like ANN and CNN + LSTM, the app uses saved words when available and a blend of isolated and contextual predictions for new words.
