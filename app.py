@@ -60,14 +60,37 @@ def home(): return send_file("index.html")
 @app.get("/sheet")
 def template(): return send_file("Sample.pdf",as_attachment=True)
 
+@app.post("/review")
+def review():
+    from notebook_ocr import transcript_path
+    path=transcript_path(request.files["source"])
+    text=request.form["text"].strip()
+    if not text or len(text)>12000:raise ValueError("Enter 1 to 12,000 characters.")
+    path.parent.mkdir(parents=True,exist_ok=True)
+    path.write_text(text,encoding="utf8")
+    return jsonify(saved=True)
+
 @app.post("/read")
 def read():
+    from notebook_ocr import MODEL,transcript_path,handwritten,group_boxes
+    upload=request.files["source"]
+    path=transcript_path(upload)
+    mode=request.form.get("reader","auto")
+    if mode=="auto" and path.is_file():
+        return jsonify(text=path.read_text(encoding="utf8"),reader="Saved transcript")
+    ready=all((MODEL/f).is_file() for f in ("pytorch_model.bin","config.json","sentencepiece.bpe.model"))
+    if mode=="hand" and not ready:
+        raise ValueError("Install the optional handwriting reader or select Standard OCR.")
+    use_hand=mode=="hand" or (mode=="auto" and ready)
     lines=[]
-    for im in pages(request.files["source"]):
-        result=engine()(np.array(im.convert("RGB")))
-        if isinstance(result,tuple): result=result[0]
-        lines.append("\n".join(item[1] for item in result or []))
-    return jsonify(text="\n\n".join(lines))
+    for im in pages(upload):
+        if use_hand:
+            lines.append(handwritten(im))
+        else:
+            result=engine()(np.array(im.convert("RGB")))
+            if isinstance(result,tuple): result=result[0]
+            lines.append(group_boxes(result or []))
+    return jsonify(text="\n\n".join(lines),reader="Handwriting OCR" if use_hand else "Standard OCR")
 
 MODELS = ('ann', 'hybrid', 'cnn', 'rnn')
 
@@ -96,38 +119,55 @@ def write():
         if not all((handwriting.ROOT / f).is_file() for f in ("natural.npz","decoder.npz")):
             raise ValueError("Upload a completed sample sheet or train a local profile first.")
         s=handwriting.load()[0]
-    missing=sorted(set(text)-set(s)-set(string.whitespace))
+    text=re.sub(r" *(?:->|→) *"," → ",text).strip()
+    size=float(request.form.get("size",1))
+    if not .8<=size<=1.8:raise ValueError("Invalid size")
+    missing=sorted(set(text)-set(s)-set(string.whitespace)-{"→"})
     if missing: raise ValueError("Missing or unsupported characters. Check the sheet or edit the text. "+" ".join(missing))
     rng=random.Random(7)
     doc=pdf.open()
     def new():
         p=doc.new_page(width=595,height=842)
-        for h in range(72,800,24): p.draw_line((30,h),(565,h),color=(.8,.87,.93),width=.45)
+        for h in range(72,793,round(24*size)): p.draw_line((30,h),(565,h),color=(.8,.87,.93),width=.45)
         p.draw_line((61,32),(61,811),color=(.94,.72,.72),width=.6)
         return p,72,72
     p,x,y=new()
+    title=request.form.get("title")=="yes"
     for word in re.findall(r"\n|[^\S\n]+|\S+",text):
-        if word=="\n": x,y=72,y+24; continue
-        if word.isspace(): x+=word_gap; continue
-        if natural:
+        if word=="\n":
+            if title and x>72:
+                p.draw_line((72,y+4),(x-2,y+4),color=(.1,.2,.4),width=.8)
+            title=False
+            x,y=72,y+round(24*size)
+            continue
+        if word.isspace(): x+=word_gap*size; continue
+        if word=="→":
+            from PIL import ImageDraw
+            arrow=Image.new("L",(113,147))
+            pen=ImageDraw.Draw(arrow)
+            pen.line([(6,65),(103,64)],255,5)
+            pen.line([(77,41),(104,64),(76,85)],255,5)
+            glyphs=[arrow]
+        elif natural:
             glyphs=[render(word)] if len(word)<=100 else []
-            if not glyphs or glyphs[0].width*.15>488:
+            if not glyphs or glyphs[0].width*.15*size>488:
                 glyphs=[render(c) for c in word]
         else:
             glyphs=[rng.choice(s[c]) for c in word]
-        extra=tracking*.15 if len(glyphs)>1 else 0
-        if x>72 and x+sum(g.width*.15+1.65 for g in glyphs)+extra*(len(glyphs)-1)>560: x,y=72,y+24
+        extra=tracking*.15*size if len(glyphs)>1 else 0
+        if x>72 and x+size*sum(g.width*.15+1.65 for g in glyphs)+extra*(len(glyphs)-1)>560: x,y=72,y+round(24*size)
         for index,g in enumerate(glyphs):
-            w=g.width*.15
-            if x+w>560: x,y=72,y+24
+            w=g.width*.15*size
+            if x+w>560: x,y=72,y+round(24*size)
             if y>792: p,x,y=new()
-            top=y-(13.8 if natural else 16.2)+rng.uniform(-.45,.45)
+            top=y-size*(13.8 if natural else 16.2)+rng.uniform(-.45,.45)
             ink=Image.new("RGBA",g.size,(23,54,124))
             ink.putalpha(g)
             buf=io.BytesIO()
             ink.save(buf,"PNG")
-            p.insert_image((x,top,x+w,top+g.height*.15),stream=buf.getvalue())
-            x+=w+1.65+(extra if index+1<len(glyphs) else 0)
+            p.insert_image((x,top,x+w,top+g.height*.15*size),stream=buf.getvalue())
+            x+=w+1.65*size+(extra if index+1<len(glyphs) else 0)
+    if title and x>72:p.draw_line((72,y+4),(x-2,y+4),color=(.1,.2,.4),width=.8)
     return send_file(io.BytesIO(doc.tobytes(garbage=4,deflate=True)),download_name="Handwriting.pdf",mimetype="application/pdf")
 
 @app.post("/preview")

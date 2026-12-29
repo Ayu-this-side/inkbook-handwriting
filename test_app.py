@@ -15,4 +15,4 @@ out[0].get_pixmap(clip=(40,30,560,160)).save("preview.png")
 im=a.pdf.open()
 im.new_page(width=600,height=250).insert_text((40,100),"Hello world",fontsize=40)
 for ext,b in [('pdf',im.tobytes()),('png',im[0].get_pixmap().tobytes()),('jpeg',im[0].get_pixmap().tobytes("jpeg"))]:
-    print(ext,client.post('/read',data=dict(source=(BytesIO(b),'page.'+ext))).json)
+    print(ext,client.post('/read',data=dict(reader='standard',source=(BytesIO(b),'page.'+ext))).json)

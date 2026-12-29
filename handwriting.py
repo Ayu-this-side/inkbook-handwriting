@@ -174,7 +174,7 @@ def render(word,rng,hybrid=False,tuned=False,tracking=0):
     bank,_=load()
     result=[]
     for token in re.findall('[a-zA-Z]+|.',word):
-        if bank.get(token) and not (tuned and hybrid in (False,True,"hybrid","ann") and any(c in replacements() for c in token)):
+        if bank.get(token) and not (tuned and len(token)<=2) and not (tuned and hybrid in (False,True,"hybrid","ann") and any(c in replacements() for c in token)):
             g=rng.choice(bank[token])
             result.append(space_sample(cv2.resize(g,None,fx=3,fy=3,interpolation=cv2.INTER_CUBIC),token,tracking))
         else:

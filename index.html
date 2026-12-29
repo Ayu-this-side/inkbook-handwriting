@@ -28,11 +28,16 @@ button:disabled{cursor:default;opacity:.5}
 <input id="samples" aria-label="Filled sheets" type=file multiple accept=".pdf,.png,.jpg,.jpeg">
 <hr><h2>2 &nbsp; Assignment</h2><p>Choose a PDF, JPEG or PNG, or type directly below. Reading a file replaces the text.</p>
 <input id="source" aria-label="Assignment" type=file accept=".pdf,.png,.jpg,.jpeg">
+<label>Reader <select id="reader"><option value="auto">Auto · saved first</option><option value="hand">Handwriting OCR</option><option value="standard">Standard OCR</option></select></label>
 <button id="read">Read file</button>
 <p>Check each line carefully. Cursive, equations and diagrams may be missed.</p>
 <textarea id="words" aria-label="Transcript" rows="8" maxlength="12000" placeholder="Review or enter your text here"></textarea>
-<button class="primary" id="write">Preview handwriting</button>
-<p id="readStatus" role="status"></p></section>
+<button id="remember" hidden>Save corrected text locally</button>
+<p id="readStatus" role="status"></p>
+<label>Writing size <select id="size"><option value="1">Regular</option><option value="1.25">Medium</option><option value="1.5">Large</option></select></label>
+<label>First line <select id="title"><option value="no">Plain</option><option value="yes">Underlined</option></select></label>
+<p></p><button class="primary" id="write">Preview handwriting</button>
+</section>
 <section id="panel">
 <div class="bar"><h2>Live preview</h2><button id="reset">Reset spacing</button></div>
 <label class="setting" for="letters">Letter spacing <output id="letterValue"></output></label>
@@ -105,7 +110,7 @@ async function refresh(){
  try{
    const data=new FormData()
    for(const file of el('samples').files)data.append('sample',file)
-   for(const key of ['weights','model','letters'])data.append(key,el(key).value)
+   for(const key of ['weights','model','letters','size','title'])data.append(key,el(key).value)
    data.append('words',el('wordGap').value)
    data.append('text',el('words').value)
    const r=await checked(await fetch('/write',{method:'POST',body:data}))
@@ -129,25 +134,41 @@ async function refresh(){
    if(pending)refresh()
  }
 }
+el('source').onchange=()=>{
+ el('remember').hidden=true
+ el('readStatus').textContent=''
+}
+el('remember').onclick=async()=>{
+ const data=new FormData()
+ data.append('source',el('source').files[0])
+ data.append('text',el('words').value)
+ try{
+  await checked(await fetch('/review',{method:'POST',body:data}))
+  el('readStatus').textContent='Saved on this computer for this exact file. Auto will use your corrected text.'
+ }catch(e){el('readStatus').textContent=e.message}
+}
 el('read').onclick=async()=>{
  const file=el('source').files[0],msg=el('readStatus')
  if(!file){msg.textContent='Choose an assignment first.';return}
  const data=new FormData()
  data.append('source',file)
+ data.append('reader',el('reader').value)
  msg.textContent='Reading locally…'
  el('read').disabled=true
  try{
    const r=await checked(await fetch('/read',{method:'POST',body:data}))
-   const text=(await r.json()).text
+   const {text,reader}=await r.json()
+   if(file!==el('source').files[0])return
    if(!text.trim())throw Error('No text found. Try a clearer scan or type the text.')
    el('words').value=text
-   msg.textContent='Review the transcript for recognition errors.'
+   el('remember').hidden=false
+   msg.textContent=reader+' · Check each line before downloading.'
    update(0)
  }catch(e){msg.textContent=e.message}
  finally{el('read').disabled=false}
 }
 for(const key of ['letters','wordGap'])el(key).oninput=()=>update(180)
-for(const key of ['samples','weights','model'])el(key).onchange=()=>update(0)
+for(const key of ['samples','weights','model','size','title'])el(key).onchange=()=>update(0)
 el('words').oninput=()=>update(500)
 el('reset').onclick=()=>{el('letters').value=0;el('wordGap').value=6;update(0)}
 el('write').onclick=()=>{update(0);el('panel').scrollIntoView({block:'nearest'})}

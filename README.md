@@ -92,3 +92,10 @@ Run `python update_letters.py` from the project root and restart Inkbook. Select
 Place a photo of your writing in `data/letter_update.png`. Use a scale where tall letters are roughly 60 pixels high. In `data/spacing_boxes.json`, map each word to its left, top, right and bottom pixel coordinates, measured from the top left. For example, `{"tell": [310, 145, 447, 243]}` describes one crop. Include several words with different letter combinations.
 
 Run `python calibrate_spacing.py` and restart Inkbook. Generated words use fitted letter widths and closer lowercase joins. Spaces between words and stored whole-word samples are unchanged. The profile stays in `data/spacing_refs.npz`. Move it aside and restart to restore the default spacing. No model retraining is required.
+## Read and review handwritten notes
+
+Auto looks for a locally saved transcript keyed by the exact file contents. Otherwise it uses the optional handwriting reader if available, falling back to standard OCR when the model is absent. Choose Handwriting OCR or Standard OCR to bypass saved text. Review names, punctuation, formulas and line breaks before exporting. OCR may guess words or miss lines. Use Save corrected text locally to store the edited transcript in data/reviewed. Remove its text file to forget the correction. This does not train the handwriting generator.
+
+For optional offline English handwriting recognition, install torch, transformers and sentencepiece. Place the files from [Microsoft TrOCR Small Handwritten](https://huggingface.co/microsoft/trocr-small-handwritten) in data/trocr, including config.json, generation_config.json, sentencepiece.bpe.model and pytorch_model.bin. Restart Inkbook. This reader works best with straight single-column lines. The default standard OCR remains available without these extra downloads.
+
+Use the writing size and first-line controls for larger notes or an underlined title. The renderer accepts a right arrow or the ASCII sequence ->. Run python check_read.py to check transcript isolation and OCR box ordering.
