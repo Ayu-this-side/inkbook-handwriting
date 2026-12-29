@@ -51,6 +51,12 @@ def anchors():
     from alphabet import isolated
     return {c:cv2.resize(g,(16,49)).astype(np.float32)/255 for c,g in isolated()}
 
+@lru_cache
+def replacements():
+    path=ROOT/'data/letters/letters.npz'
+    if not path.exists():return {}
+    with np.load(path) as f:return dict(f)
+
 def generate(token,rng,hybrid=False,tuned=False):
     widths=load()[1]
     if tuned:
@@ -76,10 +82,12 @@ def generate(token,rng,hybrid=False,tuned=False):
         if tuned:
             # The weighted loss increases background probabilities. Use the original
             # alphabet as an ink prior and limit additions beyond its stroke edges.
-            ref=anchors()[c]
+            ref=replacements().get(c,anchors()[c]) if name in ("ann","hybrid") else anchors()[c]
             support=cv2.dilate(ref,np.ones((3,3),np.uint8))
             a=.65*ref+.35*np.clip((a-.12)/.84,0,1)*np.minimum(1,support+.18)
         width=widths[c]
+        if tuned and name in ("ann","hybrid") and c in replacements():
+            width=dict(t=15,s=13,b=14,r=18,p=12)[c]
         w=round(width*rng.uniform(2.84,3.12))
         g=cv2.resize(a,(w,147),interpolation=cv2.INTER_CUBIC)
         g=.56*g+.44*cv2.dilate(g,np.ones((3,3),np.uint8))
@@ -94,7 +102,7 @@ def render(word,rng,hybrid=False,tuned=False):
     bank,_=load()
     result=[]
     for token in re.findall('[a-zA-Z]+|.',word):
-        if bank.get(token):
+        if bank.get(token) and not (tuned and hybrid in (False,True,"hybrid","ann") and any(c in replacements() for c in token)):
             g=rng.choice(bank[token])
             result.append(cv2.resize(g,None,fx=3,fy=3,interpolation=cv2.INTER_CUBIC))
         else:

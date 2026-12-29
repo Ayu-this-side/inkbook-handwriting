@@ -6,9 +6,12 @@ from cnn import CNN
 from rnn import RNN
 
 @lru_cache(maxsize=4)
-def load(name):
+def load(name, original=False):
     constructor = {"ann": ann, "hybrid": Hybrid, "cnn": CNN, "rnn": RNN}[name]
     path = ROOT / "data" / "search" / (name + ".pt")
+    updated = ROOT / "data" / "letters" / (name + ".pt")
+    if not original and updated.is_file():
+        path = updated
     checkpoint = torch.load(path,
                             weights_only=True, map_location="cpu")
     chars = checkpoint["chars"]
