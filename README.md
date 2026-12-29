@@ -51,3 +51,8 @@ Run `python test_app.py` for a synthetic sheet, multipage PDF export and OCR smo
 The development server runs on localhost. Keep personal samples and model files private. Only process material you have permission to use.
 
 On Windows, double-click Start.cmd to open Inkbook on port 5132. Keep its server window open.
+## Compare ANN and CNN + LSTM
+
+With the original training steps complete and PyTorch installed, run `python hybrid.py`, then `python compare.py`. The first command fits fresh comparison models using one fixed word split and saves predictions to benchmark.npz. It then trains the full bidirectional LSTM with a convolutional image decoder in data/hybrid.pt. The original ANN stays in decoder.npz. The second command prints errors and ink overlap and creates Comparison.png.
+
+The evaluation uses existing character cuts normalized to 16 by 49 pixels. The cuts were prepared before splitting, so these are generator-only scores, not independent page tests. The two comparison models use the same word split, batch size and update count. The first six distinct test words of length four through eight are displayed. The bottom rows use the full models with word retrieval disabled. In the app, the local model selector changes generation for words absent from the saved word library. Uploaded sample sheets bypass both models.

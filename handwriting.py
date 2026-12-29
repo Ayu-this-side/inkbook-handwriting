@@ -51,7 +51,7 @@ def generate(token,rng,hybrid=False):
     if hybrid:
         from importlib import import_module
         name = "hybrid" if hybrid is True else hybrid
-        if name not in ('ann',) or name == "ann":
+        if name not in ('ann', 'hybrid') or name == "ann":
             raise ValueError("Unknown sequence model")
         decode = import_module(name).decode
         context=decode(token)
