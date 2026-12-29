@@ -46,13 +46,20 @@ def load():
         for c in widths:bank[c]=[]
     return bank,widths
 
-def generate(token,rng):
+def generate(token,rng,hybrid=False):
     widths=load()[1]
+    if hybrid:
+        from importlib import import_module
+        name = "hybrid" if hybrid is True else hybrid
+        if name not in ('ann',) or name == "ann":
+            raise ValueError("Unknown sequence model")
+        decode = import_module(name).decode
+        context=decode(token)
     parts=[]
     for j,c in enumerate(token):
-        a=predict(c)
+        a=decode(c)[0] if hybrid else predict(c)
         if len(token)>1:
-            b=predict(c,token[j-1] if j else '',token[j+1:j+2])
+            b=context[j] if hybrid else predict(c,token[j-1] if j else '',token[j+1:j+2])
             overlap=np.minimum(a,b).sum()/max(1,np.maximum(a,b).sum())
             if overlap>.32:a=.72*a+.28*b
         w=round(widths[c]*rng.uniform(2.84,3.12))
@@ -65,7 +72,7 @@ def generate(token,rng):
         parts.append(np.zeros((147,rng.randint(2,4)),np.uint8))
     return np.hstack(parts)
 
-def render(word,rng):
+def render(word,rng,hybrid=False):
     bank,_=load()
     result=[]
     for token in re.findall('[a-zA-Z]+|.',word):
@@ -73,5 +80,5 @@ def render(word,rng):
             g=rng.choice(bank[token])
             result.append(cv2.resize(g,None,fx=3,fy=3,interpolation=cv2.INTER_CUBIC))
         else:
-            result.append(generate(token,rng))
+            result.append(generate(token,rng,hybrid))
     return Image.fromarray(np.hstack(result))

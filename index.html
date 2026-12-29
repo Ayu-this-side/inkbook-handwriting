@@ -4,6 +4,8 @@ body{background:#f6f5ef;color:#183936;font:16px/1.5 system-ui;margin:5vh auto;wi
 </style>
 <small>INKBOOK &nbsp; / &nbsp; LOCAL WORKSPACE</small><h1>Write in your own hand</h1>
 <main><section><h2>1 &nbsp; Your handwriting</h2><p>Leave this empty if you have trained a local profile. Otherwise upload a completed <a href="/sheet">sample sheet</a>.</p>
+<label>Local model <select id="model"><option value="ann">ANN</option></select></label>
+<p>A completed sheet overrides the local model.</p>
 <input id="samples" aria-label="Filled sheets" type=file multiple accept=".pdf,.png,.jpg,.jpeg">
 <hr><h2>2 &nbsp; Assignment</h2><p>Choose a PDF, JPEG or PNG, or type directly below. Reading a file replaces the text.</p>
 <input id="source" aria-label="Assignment" type=file accept=".pdf,.png,.jpg,.jpeg">
@@ -22,6 +24,7 @@ async function run(mode){
  }else{
 
  for(let f of el('samples').files)data.append('sample',f)
+ data.append('model',el('model').value)
  data.append('text',el('words').value)
  }
  msg.textContent='Processing locally…'

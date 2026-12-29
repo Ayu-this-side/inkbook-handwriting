@@ -8,3 +8,7 @@ __pycache__/
 !Sample.pdf
 .env
 data/
+
+*.pt
+*.pth
+*.npy

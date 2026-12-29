@@ -12,7 +12,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe app.py
 ```
 
-Open [Inkbook](http://127.0.0.1:5129). On macOS or Linux use .venv/bin/python in place of the Windows interpreter path.
+Open [Inkbook](http://127.0.0.1:5132). On macOS or Linux use .venv/bin/python in place of the Windows interpreter path.
 
 1. Print [Sample.pdf](Sample.pdf). Write one character per box in dark ink. Scan upright and crop to the paper edges.
 2. Upload the completed sheet in the first field. Multiple sheets add variations.
@@ -49,3 +49,5 @@ Restart the server with natural.npz and decoder.npz beside app.py. Leave the sam
 Run `python test_app.py` for a synthetic sheet, multipage PDF export and OCR smoke checks. Inspect the printed OCR results and preview.png. This does not measure handwriting similarity.
 
 The development server runs on localhost. Keep personal samples and model files private. Only process material you have permission to use.
+
+On Windows, double-click Start.cmd to open Inkbook on port 5132. Keep its server window open.

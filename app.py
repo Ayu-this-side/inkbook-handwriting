@@ -1,4 +1,4 @@
-﻿import io, string, random, re
+import io, string, random, re
 from pathlib import Path
 from functools import lru_cache
 import pymupdf as pdf
@@ -69,6 +69,8 @@ def read():
         lines.append("\n".join(item[1] for item in result or []))
     return jsonify(text="\n\n".join(lines))
 
+MODELS = ('ann',)
+
 @app.post("/write")
 def write():
     s=profile(im for f in request.files.getlist("sample") for im in pages(f))
@@ -76,7 +78,14 @@ def write():
     if not text or len(text)>12000: raise ValueError("Enter 1 to 12,000 characters.")
     import handwriting
     natural=not request.files.getlist("sample")
+    model=request.form.get("model","ann")
+    def render(word):
+        return handwriting.render(word,rng,False if model=="ann" else model)
     if natural:
+        if model not in MODELS:
+            raise ValueError("Unknown handwriting model. Refresh the page.")
+        if model!="ann" and not (handwriting.ROOT / f"data/{model}.pt").is_file():
+            raise ValueError("Train this model first or select ANN.")
         if not all((handwriting.ROOT / f).is_file() for f in ("natural.npz","decoder.npz")):
             raise ValueError("Upload a completed sample sheet or train a local profile first.")
         s=handwriting.load()[0]
@@ -94,9 +103,9 @@ def write():
         if word=="\n": x,y=72,y+24; continue
         if word.isspace(): x+=6; continue
         if natural:
-            glyphs=[handwriting.render(word,rng)]
+            glyphs=[render(word)]
             if glyphs[0].width*.15>488:
-                glyphs=[handwriting.render(c,rng) for c in word]
+                glyphs=[render(c) for c in word]
         else:
             glyphs=[rng.choice(s[c]) for c in word]
         if x>72 and x+sum(g.width*.15+1.65 for g in glyphs)>560: x,y=72,y+24
@@ -109,7 +118,7 @@ def write():
             ink.putalpha(g)
             buf=io.BytesIO()
             ink.save(buf,"PNG")
-            p.insert_image((x,top,x+w,top+22.05),stream=buf.getvalue())
+            p.insert_image((x,top,x+w,top+g.height*.15),stream=buf.getvalue())
             x+=w+1.65
     return send_file(io.BytesIO(doc.tobytes(garbage=4,deflate=True)),download_name="Handwriting.pdf",mimetype="application/pdf")
 
@@ -118,5 +127,4 @@ def error(e): return jsonify(error=str(e)),400
 
 if __name__=="__main__":
     if not Path("Sample.pdf").exists(): sheet()
-    app.run(port=5129)
-
+    app.run(port=5132)

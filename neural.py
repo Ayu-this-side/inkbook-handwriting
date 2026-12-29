@@ -3,15 +3,15 @@ from torch import nn
 from alphabet import isolated
 torch.set_num_threads(3)
 torch.manual_seed(51)
-glyph=dict(isolated())
-chars=list(glyph)
-def encode(w,j):
+def encode(w,j,chars):
     return [chars.index(w[j])+1,chars.index(w[j-1])+1 if j else 0,chars.index(w[j+1])+1 if j+1<len(w) else 0]
 def train():
+    glyph=dict(isolated())
+    chars=list(glyph)
     data=[]
     def add(w,j,g):
         a=cv2.resize(g,(16,49),interpolation=cv2.INTER_LINEAR)
-        data.append((encode(w,j),a))
+        data.append((encode(w,j,chars),a))
     with np.load('aligned.npz') as d:
         for k in d.files:
             i,w,j=k.split('_')
