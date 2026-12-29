@@ -78,10 +78,14 @@ def write():
     if not text or len(text)>12000: raise ValueError("Enter 1 to 12,000 characters.")
     import handwriting
     natural=not request.files.getlist("sample")
+    tracking=int(request.form.get("letters",0))
+    word_gap=int(request.form.get("words",6))
+    if not -6 <= tracking <= 20 or not 1 <= word_gap <= 24:
+        raise ValueError("Spacing is outside the supported range.")
     model=request.form.get("model","ann")
     tuned=request.form.get("weights")=="tuned"
     def render(word):
-        return handwriting.render(word,rng,False if model=="ann" else model,tuned=tuned)
+        return handwriting.render(word,rng,False if model=="ann" else model,tuned=tuned,tracking=tracking)
     if natural:
         if model not in MODELS:
             raise ValueError("Unknown handwriting model. Refresh the page.")
@@ -104,15 +108,16 @@ def write():
     p,x,y=new()
     for word in re.findall(r"\n|[^\S\n]+|\S+",text):
         if word=="\n": x,y=72,y+24; continue
-        if word.isspace(): x+=6; continue
+        if word.isspace(): x+=word_gap; continue
         if natural:
-            glyphs=[render(word)]
-            if glyphs[0].width*.15>488:
+            glyphs=[render(word)] if len(word)<=100 else []
+            if not glyphs or glyphs[0].width*.15>488:
                 glyphs=[render(c) for c in word]
         else:
             glyphs=[rng.choice(s[c]) for c in word]
-        if x>72 and x+sum(g.width*.15+1.65 for g in glyphs)>560: x,y=72,y+24
-        for g in glyphs:
+        extra=tracking*.15 if len(glyphs)>1 else 0
+        if x>72 and x+sum(g.width*.15+1.65 for g in glyphs)+extra*(len(glyphs)-1)>560: x,y=72,y+24
+        for index,g in enumerate(glyphs):
             w=g.width*.15
             if x+w>560: x,y=72,y+24
             if y>792: p,x,y=new()
@@ -122,8 +127,18 @@ def write():
             buf=io.BytesIO()
             ink.save(buf,"PNG")
             p.insert_image((x,top,x+w,top+g.height*.15),stream=buf.getvalue())
-            x+=w+1.65
+            x+=w+1.65+(extra if index+1<len(glyphs) else 0)
     return send_file(io.BytesIO(doc.tobytes(garbage=4,deflate=True)),download_name="Handwriting.pdf",mimetype="application/pdf")
+
+@app.post("/preview")
+def preview():
+    # Rasterize the very same PDF blob the browser offers for download.
+    with pdf.open(stream=request.get_data(),filetype="pdf") as doc:
+        number=max(0,min(len(doc)-1,int(request.args.get("page",0))))
+        page=doc[number]
+        scale=min(2,1800/max(page.rect.width,page.rect.height))
+        png=page.get_pixmap(matrix=pdf.Matrix(scale,scale)).tobytes("png")
+        return png,200,{"Content-Type":"image/png","X-Pages":str(len(doc)),"Cache-Control":"no-store"}
 
 @app.errorhandler(Exception)
 def error(e): return jsonify(error=str(e)),400

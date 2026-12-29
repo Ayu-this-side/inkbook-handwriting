@@ -71,22 +71,53 @@ def spacing():
     advances=np.linalg.solve(x.T@x+2*np.eye(len(prior)),x.T@y+2*prior)
     return dict(zip(string.ascii_letters, np.clip(advances/prior,.78,1.24)))
 
-def typeset(parts,token):
+def join_masks(parts, gap):
+    """Join masks with pixel spacing, combining overlapping ink by opacity."""
+    starts = [0]
+    for left, right in zip(parts, parts[1:]):
+        shift = max(gap, -min(left.shape[1], right.shape[1]) // 3)
+        starts.append(starts[-1] + left.shape[1] + shift)
+    result = np.zeros((147, starts[-1] + parts[-1].shape[1]), np.uint8)
+    for start, part in zip(starts, parts):
+        area = result[:, start:start + part.shape[1]]
+        np.maximum(area, part, out=area)
+    return result
+
+
+def space_sample(mask, token, gap):
+    """Split a saved word near low-ink columns without stretching the strokes."""
+    if not gap or len(token) < 2:
+        return mask
+    width = mask.shape[1]
+    advances = np.array([load()[1][c] for c in token])
+    centers = np.cumsum(advances)[:-1] * width / advances.sum()
+    density = mask.sum(axis=0) / 255
+    cuts = []
+    for i, center in enumerate(centers):
+        radius = min(10, int(.36 * min(advances[i:i+2]) * width / advances.sum()))
+        xs = np.arange(max(1, int(center)-radius), min(width, int(center)+radius+1))
+        if xs.size:
+            cuts.append(int(xs[np.argmin(density[xs] + .12*(xs-center)**2)]))
+    return join_masks(np.split(mask, sorted(set(cuts)), axis=1), gap)
+
+
+def typeset(parts,token,tracking=0):
     result=parts[0]
     for j,right in enumerate(parts[1:],1):
         if not (token[j-1].islower() and token[j].islower()):
-            result=np.hstack((result,np.zeros((147,2),np.uint8),right))
+            result=join_masks([result,right],2+tracking)
             continue
         # Keep the body of each letter intact, joining only near the writing line.
         left=result
         band=slice(73,96)
         ly,lx=np.where(left[band]>90)
         ry,rx=np.where(right[band]>90)
-        overlap=min(4,right.shape[1]//6,left.shape[1]//6)
+        overlap=min(4,right.shape[1]//6,left.shape[1]//6) + min(-tracking,right.shape[1]//5,left.shape[1]//5)
+        overlap-=tracking if tracking>0 else 0
         result=np.pad(left,((0,0),(0,right.shape[1]-overlap)))
         start=left.shape[1]-overlap
         result[:,start:]=np.maximum(result[:,start:],right)
-        if len(lx) and len(rx):
+        if tracking<=0 and len(lx) and len(rx):
             l=np.argmax(lx+.17*ly)
             r=np.argmin(rx-.17*ry)
             dx=start+rx[r]-lx[l]
@@ -94,7 +125,7 @@ def typeset(parts,token):
                 cv2.line(result,(int(lx[l]),73+int(ly[l])),(start+int(rx[r]),73+int(ry[r])),185,2,cv2.LINE_AA)
     return result
 
-def generate(token,rng,hybrid=False,tuned=False):
+def generate(token,rng,hybrid=False,tuned=False,tracking=0):
     widths=load()[1]
     if tuned:
         from tuned import decode as searched
@@ -134,16 +165,18 @@ def generate(token,rng,hybrid=False,tuned=False):
         g=np.roll(g,rng.randint(-2,2),axis=0)
         parts.append(np.clip((g-.025)*410,0,255).astype('uint8'))
         gap=rng.randint(2,4)
-        if not factors:parts.append(np.zeros((147,gap),np.uint8))
-    return typeset(parts,token) if factors else np.hstack(parts)
+        if not factors and not tracking:parts.append(np.zeros((147,gap),np.uint8))
+    if factors:
+        return typeset(parts,token,tracking)
+    return join_masks(parts,3+tracking) if tracking else np.hstack(parts)
 
-def render(word,rng,hybrid=False,tuned=False):
+def render(word,rng,hybrid=False,tuned=False,tracking=0):
     bank,_=load()
     result=[]
     for token in re.findall('[a-zA-Z]+|.',word):
         if bank.get(token) and not (tuned and hybrid in (False,True,"hybrid","ann") and any(c in replacements() for c in token)):
             g=rng.choice(bank[token])
-            result.append(cv2.resize(g,None,fx=3,fy=3,interpolation=cv2.INTER_CUBIC))
+            result.append(space_sample(cv2.resize(g,None,fx=3,fy=3,interpolation=cv2.INTER_CUBIC),token,tracking))
         else:
-            result.append(generate(token,rng,hybrid,tuned))
-    return Image.fromarray(np.hstack(result))
+            result.append(generate(token,rng,hybrid,tuned,tracking))
+    return Image.fromarray(join_masks(result,tracking))
