@@ -46,9 +46,20 @@ def load():
         for c in widths:bank[c]=[]
     return bank,widths
 
-def generate(token,rng,hybrid=False):
+@lru_cache
+def anchors():
+    from alphabet import isolated
+    return {c:cv2.resize(g,(16,49)).astype(np.float32)/255 for c,g in isolated()}
+
+def generate(token,rng,hybrid=False,tuned=False):
     widths=load()[1]
-    if hybrid:
+    if tuned:
+        from tuned import decode as searched
+        name = "hybrid" if hybrid is True else hybrid or "ann"
+        def decode(text):
+            return searched(name, text)
+        context=decode(token)
+    elif hybrid:
         from importlib import import_module
         name = "hybrid" if hybrid is True else hybrid
         if name not in ('ann', 'hybrid', 'cnn', 'rnn') or name == "ann":
@@ -57,22 +68,29 @@ def generate(token,rng,hybrid=False):
         context=decode(token)
     parts=[]
     for j,c in enumerate(token):
-        a=decode(c)[0] if hybrid else predict(c)
+        a=decode(c)[0] if (hybrid or tuned) else predict(c)
         if len(token)>1:
-            b=context[j] if hybrid else predict(c,token[j-1] if j else '',token[j+1:j+2])
+            b=context[j] if (hybrid or tuned) else predict(c,token[j-1] if j else '',token[j+1:j+2])
             overlap=np.minimum(a,b).sum()/max(1,np.maximum(a,b).sum())
             if overlap>.32:a=.72*a+.28*b
-        w=round(widths[c]*rng.uniform(2.84,3.12))
+        if tuned:
+            # The weighted loss increases background probabilities. Use the original
+            # alphabet as an ink prior and limit additions beyond its stroke edges.
+            ref=anchors()[c]
+            support=cv2.dilate(ref,np.ones((3,3),np.uint8))
+            a=.65*ref+.35*np.clip((a-.12)/.84,0,1)*np.minimum(1,support+.18)
+        width=widths[c]
+        w=round(width*rng.uniform(2.84,3.12))
         g=cv2.resize(a,(w,147),interpolation=cv2.INTER_CUBIC)
         g=.56*g+.44*cv2.dilate(g,np.ones((3,3),np.uint8))
         g[:9]=0
-        g=np.sqrt(np.maximum(g-.012,0))
+        g=np.sqrt(np.maximum(g-(.036 if tuned else .012),0))
         g=np.roll(g,rng.randint(-2,2),axis=0)
         parts.append(np.clip((g-.025)*410,0,255).astype('uint8'))
         parts.append(np.zeros((147,rng.randint(2,4)),np.uint8))
     return np.hstack(parts)
 
-def render(word,rng,hybrid=False):
+def render(word,rng,hybrid=False,tuned=False):
     bank,_=load()
     result=[]
     for token in re.findall('[a-zA-Z]+|.',word):
@@ -80,5 +98,5 @@ def render(word,rng,hybrid=False):
             g=rng.choice(bank[token])
             result.append(cv2.resize(g,None,fx=3,fy=3,interpolation=cv2.INTER_CUBIC))
         else:
-            result.append(generate(token,rng,hybrid))
+            result.append(generate(token,rng,hybrid,tuned))
     return Image.fromarray(np.hstack(result))

@@ -5,6 +5,7 @@ body{background:#f6f5ef;color:#183936;font:16px/1.5 system-ui;margin:5vh auto;wi
 <small>INKBOOK &nbsp; / &nbsp; LOCAL WORKSPACE</small><h1>Write in your own hand</h1>
 <main><section><h2>1 &nbsp; Your handwriting</h2><p>Leave this empty if you have trained a local profile. Otherwise upload a completed <a href="/sheet">sample sheet</a>.</p>
 <label>Local model <select id="model"><option value="ann">ANN</option><option value="hybrid">CNN + LSTM</option><option value="cnn">CNN</option><option value="rnn">RNN</option></select></label>
+<label>Weights <select id="weights"><option value="original">Original</option><option value="tuned">Tuned</option></select></label>
 <p>A completed sheet overrides the local model.</p>
 <input id="samples" aria-label="Filled sheets" type=file multiple accept=".pdf,.png,.jpg,.jpeg">
 <hr><h2>2 &nbsp; Assignment</h2><p>Choose a PDF, JPEG or PNG, or type directly below. Reading a file replaces the text.</p>
@@ -24,6 +25,7 @@ async function run(mode){
  }else{
 
  for(let f of el('samples').files)data.append('sample',f)
+ data.append('weights',el('weights').value)
  data.append('model',el('model').value)
  data.append('text',el('words').value)
  }

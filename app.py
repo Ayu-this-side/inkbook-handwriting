@@ -79,12 +79,15 @@ def write():
     import handwriting
     natural=not request.files.getlist("sample")
     model=request.form.get("model","ann")
+    tuned=request.form.get("weights")=="tuned"
     def render(word):
-        return handwriting.render(word,rng,False if model=="ann" else model)
+        return handwriting.render(word,rng,False if model=="ann" else model,tuned=tuned)
     if natural:
         if model not in MODELS:
             raise ValueError("Unknown handwriting model. Refresh the page.")
-        if model!="ann" and not (handwriting.ROOT / f"data/{model}.pt").is_file():
+        if tuned and not (handwriting.ROOT / f"data/search/{model}.pt").is_file():
+            raise ValueError("Tuned weights unavailable. Select Original or run tune.py.")
+        if not tuned and model!="ann" and not (handwriting.ROOT / f"data/{model}.pt").is_file():
             raise ValueError("Train this model first or select ANN.")
         if not all((handwriting.ROOT / f).is_file() for f in ("natural.npz","decoder.npz")):
             raise ValueError("Upload a completed sample sheet or train a local profile first.")
