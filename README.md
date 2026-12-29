@@ -17,7 +17,11 @@ Open [Inkbook](http://127.0.0.1:5132). On macOS or Linux use .venv/bin/python in
 1. Print [Sample.pdf](Sample.pdf). Write one character per box in dark ink. Scan upright and crop to the paper edges.
 2. Upload the completed sheet in the first field. Multiple sheets add variations.
 3. Upload a PDF, PNG or JPEG and select **Read file**, or type into the transcript box. Reading a file replaces the transcript.
-4. Correct recognition errors, select **Make PDF**, then review and save the result.
+4. Correct recognition errors. The live preview refreshes after a short pause. Select **Preview handwriting** to refresh immediately.
+5. Move **Letter spacing** to adjust gaps inside words and **Word spacing** to change the gap between words. **Reset spacing** restores the calibrated letter spacing and 6-point word advance.
+6. Use **Previous** and **Next** to review longer documents. **Download PDF** saves the exact PDF used for the live preview.
+
+The letter slider changes spacing in 0.15-point increments. Saved word samples use estimated letter boundaries, so large adjustments may separate joined strokes. With a completed sheet, the app adjusts the positions of the individual glyphs instead.
 
 The app accepts up to 40 MB per request, 20 pages per PDF and 12,000 transcript characters. OCR can misread cursive. Equations, diagrams and the source layout are not reconstructed.
 
