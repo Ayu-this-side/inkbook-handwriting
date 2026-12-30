@@ -100,3 +100,30 @@ For optional offline English handwriting recognition, install torch, transformer
 
 Use the writing size and first-line controls for larger notes or an underlined title. The renderer accepts a right arrow or the ASCII sequence ->. Run python check_read.py to check transcript isolation and OCR box ordering.
 The handwriting reader detects isolated right arrows and splits very wide lines at large central word gaps before decoding. This reduces horizontal compression but can lose context. Abbreviations and unusual symbols may still need review. Test new photos with Handwriting OCR to bypass the exact-file cache.
+
+### Offline TrOCR personalization
+
+Auto checks the exact-file correction first. If the local base reader and a trusted
+`data/trocr/personal.pt` checkpoint are installed, both Auto and Handwriting OCR use
+the personalized decoder. Handwriting OCR bypasses saved transcripts.
+Original handwriting OCR always uses the base decoder. Restart after changing weights.
+
+The following workflow is for the 35-page training layout. Edit the page sets and
+screenshot exclusions in `tune_reader.py` for other documents. Keep related copies
+of a page in the same split. Use a new, private folder for each dataset.
+
+1. Run `python tune_reader.py prepare --pdf "path/to/scans.pdf" --folder data/run1`.
+   This skips screenshot pages 4–9 and renders at 1400 pixels wide.
+2. Inspect the numbered line images. Write UTF-8 `data/run1/transcripts.txt` with
+   one record per contiguous group. For example, `7:2 First line|Second line`
+   labels crops 7_2 and 7_3 (page numbers start at 1, crop numbers at 0).
+   Skip any clipped or merged crops. Do not include the example in the dataset.
+3. Run `python tune_reader.py cache --folder data/run1`, then
+   `python tune_reader.py train --folder data/run1`. The frozen encoder features
+   are cached locally. Only decoder cross-attention and associated norms are tuned.
+   Validation pages 2, 15 and 23 select the best epoch by mean batch loss weighted
+   by batch size. Test pages 3, 12, 18, 25 and 28 are used for line-level scoring.
+4. Compare baseline.json and adapted.json and the printed error rates. Scoring uses
+   raw decoded lines, including case and punctuation, with whitespace-split words.
+   It excludes page segmentation and saved corrections. Only install candidate.pt
+   as data/trocr/personal.pt after checking the results. Keep the base files intact.

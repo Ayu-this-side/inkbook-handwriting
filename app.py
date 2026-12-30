@@ -88,26 +88,28 @@ def review():
 
 @app.post("/read")
 def read():
-    from notebook_ocr import MODEL,transcript_path,handwritten,group_boxes
+    from notebook_ocr import MODEL,PERSONAL,transcript_path,handwritten,group_boxes
     upload=validate_source(request.files.get("source"))
     path=transcript_path(upload)
     mode=request.form.get("reader","auto")
-    if mode not in ("auto","standard","hand"):raise ValueError("Unknown reader.")
+    if mode not in ("auto","standard","hand","original"):raise ValueError("Unknown reader.")
     if mode=="auto" and path.is_file():
         return jsonify(text=path.read_text(encoding="utf8"),reader="Saved transcript")
     ready=all((MODEL/f).is_file() for f in ("pytorch_model.bin","config.json","sentencepiece.bpe.model"))
-    if mode=="hand" and not ready:
+    if mode in ("hand","original") and not ready:
         raise ValueError("Install the optional handwriting reader or select Standard OCR.")
-    use_hand=mode=="hand" or (mode=="auto" and ready)
+    use_hand=mode in ("hand","original") or (mode=="auto" and ready)
+    personal=use_hand and mode!="original" and PERSONAL.is_file()
     lines=[]
     for im in pages(upload):
         if use_hand:
-            lines.append(handwritten(im))
+            lines.append(handwritten(im,personal=personal))
         else:
             result=engine()(np.array(im.convert("RGB")))
             if isinstance(result,tuple): result=result[0]
             lines.append(group_boxes(result or []))
-    return jsonify(text="\n\n".join(lines),reader="Handwriting OCR" if use_hand else "Standard OCR")
+    label="Personalized handwriting OCR" if personal else "Handwriting OCR" if use_hand else "Standard OCR"
+    return jsonify(text="\n\n".join(lines),reader=label)
 
 MODELS = ('ann', 'hybrid', 'cnn', 'rnn')
 

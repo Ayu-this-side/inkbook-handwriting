@@ -8,6 +8,7 @@ from PIL import Image, ImageOps
 
 ROOT=Path(__file__).parent/'data'
 MODEL=ROOT/'trocr'
+PERSONAL=MODEL/'personal.pt'
 
 def lines(im):
     gray=np.array(im.convert('L'))
@@ -50,17 +51,23 @@ def lines(im):
             yield (left,top,right,bottom),ImageOps.expand(Image.fromarray(clean),border=5,fill=255)
 
 @lru_cache
-def reader():
+def reader(personal=False):
     import torch
     import sentencepiece as sp
     from transformers import VisionEncoderDecoderModel
     torch.set_num_threads(3)
     model=VisionEncoderDecoderModel.from_pretrained(str(MODEL),local_files_only=True,weights_only=True).eval()
+    if personal:
+        weights=torch.load(PERSONAL,map_location='cpu',weights_only=True)
+        expected={k for k,_ in model.named_parameters() if '.encoder_attn' in k}
+        if not expected or set(weights)!=expected:
+            raise ValueError("Invalid local OCR checkpoint. Select Original handwriting OCR.")
+        model.load_state_dict(weights,strict=False)
     return model,sp.SentencePieceProcessor(model_file=str(MODEL/'sentencepiece.bpe.model'))
 
-def recognize(images):
+def recognize(images,personal=False):
     import torch
-    model,sp=reader()
+    model,sp=reader(personal)
     result=[]
     with torch.inference_mode():
         for i in range(0,len(images),4):
@@ -104,11 +111,11 @@ def segments(crop):
             return [crop.crop((0,0,mid,h)),crop.crop((mid,0,w,h))],' '
     return [crop],''
 
-def handwritten(im):
+def handwritten(im,personal=False):
     crops=list(lines(im))
     if not crops:return ''
     groups=[segments(crop) for _,crop in crops]
-    readings=iter(recognize([part for parts,_ in groups for part in parts]))
+    readings=iter(recognize([part for parts,_ in groups for part in parts],personal))
     texts=[sep.join(next(readings) for _ in parts) for parts,sep in groups]
     rows=[]
     previous=None

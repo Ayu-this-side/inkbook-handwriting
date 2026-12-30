@@ -48,3 +48,15 @@ for x in (20,770):
 parts,separator=ocr.segments(wide)
 assert separator==" " and sum(c.width for c in parts)==wide.width
 print("Arrow and long-line segmentation checks passed")
+
+# Exercise reader routing without loading a checkpoint or touching private corrections.
+with tempfile.TemporaryDirectory() as tmp,patch.object(ocr,"ROOT",Path(tmp)),patch.object(ocr,"MODEL",Path(tmp)),patch.object(ocr,"PERSONAL",Path(tmp)/"personal.pt"),patch.object(ocr,"handwritten",return_value="test") as hand:
+    for name in ("pytorch_model.bin","config.json","sentencepiece.bpe.model"):
+        (Path(tmp)/name).touch()
+    assert client.post("/read",data=dict(source=upload(),reader="hand")).json["reader"]=="Handwriting OCR"
+    assert not hand.call_args.kwargs["personal"]
+    ocr.PERSONAL.touch()
+    for mode in ("auto","hand","original"):
+        result=client.post("/read",data=dict(source=upload(),reader=mode))
+        assert result.status_code==200 and hand.call_args.kwargs["personal"]==(mode!="original")
+print("Personalized reader and original fallback checks passed")
