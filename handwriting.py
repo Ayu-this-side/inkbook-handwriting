@@ -156,7 +156,7 @@ def generate(token,rng,hybrid=False,tuned=False,tracking=0):
             a=.65*ref+.35*np.clip((a-.12)/.84,0,1)*np.minimum(1,support+.18)
         width=widths[c]
         if tuned and c in replacements():
-            width=dict(t=15,s=13,b=14,r=18,p=12)[c]
+            width=dict(t=15,s=13,b=14,r=18,p=12,d=16,y=11)[c]
         w=round(width*rng.uniform(2.84,3.12)*factors.get(c,1))
         g=cv2.resize(a,(w,147),interpolation=cv2.INTER_CUBIC)
         if not factors:g=.56*g+.44*cv2.dilate(g,np.ones((3,3),np.uint8))

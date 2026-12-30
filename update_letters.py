@@ -1,34 +1,49 @@
-import json
+import argparse, json
 import cv2,numpy as np
 from pathlib import Path
 from hybrid import inputs,run,t
 from tuned import load
 
 def main():
-    out=Path('data/letters')
+    parser=argparse.ArgumentParser(description="Update selected lowercase embeddings, keeping prior custom letters.")
+    parser.add_argument("--image",default="data/letter_update.png")
+    parser.add_argument("--boxes",type=Path,default=Path("data/letter_boxes.json"))
+    parser.add_argument("--output",type=Path,default=Path("data/letters"))
+    args=parser.parse_args()
+    out=args.output
     out.mkdir(exist_ok=True)
-    im=cv2.imread('data/letter_update.png')
-    if im is None: raise FileNotFoundError("Expected data/letter_update.png")
+    im=cv2.imread(args.image)
+    if im is None: raise FileNotFoundError(args.image)
     gray=im[:,:,2]
     diff=cv2.subtract(cv2.GaussianBlur(gray,(0,0),9),gray)
     ink=np.clip((diff.astype(float)-21)*2.8,0,255).astype('uint8')
-    spec=json.loads(Path("data/letter_boxes.json").read_text())
+    spec=json.loads(args.boxes.read_text(encoding="utf-8-sig"))
     rows=[]
     for c,(base,boxes) in spec.items():
-     for l,r,w,j in boxes:
+     if not any(box[2]==c for box in boxes):
+        raise ValueError(f"Missing isolated example for {c}")
+     for l,r,w,j,*override in boxes:
+        baseline=override[0] if override else base
         if w[j]!=c: raise ValueError(f"Check the letter index in {w}")
-        crop=ink[base-68:base+(49 if c=='p' else 12),l:r]
+        above=80 if c=='d' else 68
+        below={'y':82,'p':49}.get(c,12)
+        crop=ink[max(0,baseline-above):baseline+below,l:r]
         y,x=np.where(crop>70)
         if not len(x): raise ValueError(f"No ink detected for {w}")
         g=crop[y.min():y.max()+1,x.min():x.max()+1]
-        h={'t':21,'s':17,'b':22,'r':16,'p':30}[c]
-        top=30-h+(11 if c=='p' else 0)
+        h={'t':21,'s':17,'b':22,'r':16,'p':30,'d':22,'y':33}[c]
+        top=30-h+{'p':11,'y':18}.get(c,0)
         mask=np.zeros((49,16),np.float32)
         mask[top:top+h]=cv2.resize(g,(16,h),interpolation=cv2.INTER_AREA)/255
         rows.append((w,j,mask))
-    np.savez_compressed(out/'letters.npz',**{w:g for w,j,g in rows if len(w)==1})
-    for name in ('ann','hybrid'):
-        net,chars=load(name,original=True)
+    prior=Path('data/letters/letters.npz')
+    masks={}
+    if prior.exists():
+        with np.load(prior) as saved:
+            masks.update(saved)
+    masks.update({w:g for w,j,g in rows if len(w)==1})
+    for name in ('ann','hybrid','cnn','rnn'):
+        net,chars=load(name)
         net.requires_grad_(False)
         emb=(net[0] if name=='ann' else net.emb).weight
         orig=emb.detach().clone()
@@ -48,6 +63,8 @@ def main():
             opt.zero_grad();loss.backward();emb.grad.mul_(active);opt.step()
         assert t.equal(emb[active==0],orig[active==0])
         t.save(dict(chars=chars,state=net.state_dict()),out/(name+'.pt'))
+
+    np.savez_compressed(out/'letters.npz',**masks)
 
 if __name__=="__main__":
     main()
