@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Inkbook</title>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>Inkbook</title>
 <style>
 body{background:#f6f5ef;color:#183936;font:16px/1.5 system-ui;margin:5vh auto;width:min(94%,1120px)}main{display:grid;grid-template-columns:4fr 5fr;gap:24px}section{padding:24px;background:white;border:1px solid #dedfd7;border-radius:18px}h1{font:48px Georgia;margin:14px 0}h2{font-size:18px;margin:0 0 8px}p{color:#516862;font-size:14px}hr{border:0;border-top:1px solid #ddd;margin:24px 0}button,a{font-weight:bold;color:#12685c}button{border:0;padding:12px 18px;border-radius:8px;cursor:pointer}button.primary{background:#106457;color:white}input,textarea{display:block;box-sizing:border-box;width:100%;padding:12px;border:1px solid #ccd7d1;border-radius:8px;margin:14px 0}textarea{font:16px/1.55 system-ui;resize:vertical}iframe{width:100%;height:700px;border:0}small{letter-spacing:2px;font-weight:bold}#empty{padding:120px 10%;text-align:center;font:italic 25px/36px Georgia;color:#395884;background:repeating-linear-gradient(transparent 0 35px,#dae4ee 35px 36px)}@media(max-width:800px){main{display:block}section{margin-bottom:16px}}
 
@@ -19,25 +19,49 @@ button:disabled{cursor:default;opacity:.5}
 #status{min-height:21px;margin:10px 0}
 #empty{margin:0;padding:65px 10%}
 @media(max-width:800px){#panel{position:static}section{padding:16px}h1{font-size:36px}}
+
+[hidden]{display:none!important}
+*{box-sizing:border-box}
+body{margin:28px auto}
+h1{font-size:clamp(30px,4vw,44px);margin:6px 0 20px}
+select,button,input{font:inherit;font-size:14px}
+select{display:block;width:100%;margin-top:5px;padding:8px}
+label,summary{font-size:14px;font-weight:600}
+summary{cursor:pointer;padding:12px 0}
+details{border-top:1px solid #dedfd7;margin-top:12px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid>*{min-width:0}
+.bar{flex-wrap:wrap}
+#readStatus:empty{display:none}
+#readStatus{margin:8px 0}
+#words{margin:6px 0;min-height:165px}
+input[type=file]{overflow:hidden;margin:8px 0}
+input::file-selector-button,button{background:#eaf3ee;color:#145c51;border:none;padding:9px 12px;border-radius:7px;cursor:pointer}
+input::file-selector-button{margin-right:10px}
+:focus-visible{outline:3px solid #338775;outline-offset:3px}
+button:hover:not(:disabled),input::file-selector-button:hover{background:#d7e9df}
+button.primary:hover:not(:disabled),#save:hover{background:#094d44}
+#status{flex:1;min-width:100px}
+#empty{font-size:21px}
+#paper{min-height:210px}
+#nav{justify-content:center;gap:14px}
+@media(max-width:520px){body{margin:14px auto}.grid{gap:8px}#save{font-size:13px}section{padding:14px}}
 </style>
 <small>INKBOOK &nbsp; / &nbsp; LOCAL WORKSPACE</small><h1>Write in your own hand</h1>
-<main><section><h2>1 &nbsp; Your handwriting</h2><p>Leave this empty if you have trained a local profile. Otherwise upload a completed <a href="/sheet">sample sheet</a>.</p>
-<label>Local model <select id="model"><option value="ann">ANN</option><option value="hybrid">CNN + LSTM</option><option value="cnn">CNN</option><option value="rnn">RNN</option></select></label>
-<label>Weights <select id="weights"><option value="original">Original</option><option value="tuned">Tuned</option></select></label>
-<p>A completed sheet overrides the local model.</p>
-<input id="samples" aria-label="Filled sheets" type=file multiple accept=".pdf,.png,.jpg,.jpeg">
-<hr><h2>2 &nbsp; Assignment</h2><p>Choose a PDF, JPEG or PNG, or type directly below. Reading a file replaces the text.</p>
-<input id="source" aria-label="Assignment" type=file accept=".pdf,.png,.jpg,.jpeg">
-<label>Reader <select id="reader"><option value="auto">Auto · saved first</option><option value="hand">Handwriting OCR</option><option value="standard">Standard OCR</option></select></label>
-<button id="read">Read file</button>
-<p>Check each line carefully. Cursive, equations and diagrams may be missed.</p>
-<textarea id="words" aria-label="Transcript" rows="8" maxlength="12000" placeholder="Review or enter your text here"></textarea>
-<button id="remember" hidden>Save corrected text locally</button>
+<main><section>
+<h2>Assignment</h2>
+<p>Type below or read a PDF, JPEG or PNG. Check the transcript before downloading.</p>
+<input id="source" aria-label="Assignment" type="file" accept=".pdf,.png,.jpg,.jpeg">
+<div class="bar" id="readTools" hidden><label>Reader <select id="reader"><option value="auto">Auto · saved first</option><option value="hand">Handwriting OCR</option><option value="standard">Standard OCR</option></select></label><button class="primary" id="read">Read file</button></div>
 <p id="readStatus" role="status"></p>
-<label>Writing size <select id="size"><option value="1">Regular</option><option value="1.25">Medium</option><option value="1.5">Large</option></select></label>
-<label>First line <select id="title"><option value="no">Plain</option><option value="yes">Underlined</option></select></label>
-<p></p><button class="primary" id="write">Preview handwriting</button>
-</section>
+<div class="bar"><label for="words">Transcript</label><button id="remember" hidden>Save correction</button></div>
+<textarea id="words" rows="8" maxlength="12000" placeholder="Type or paste your assignment here…"></textarea>
+<details id="settings"><summary>Handwriting settings</summary>
+<div class="grid"><label>Local model <select id="model"><option value="ann">ANN</option><option value="hybrid">CNN + LSTM</option><option value="cnn">CNN</option><option value="rnn">RNN</option></select></label><label>Weights <select id="weights"><option value="original">Original</option><option value="tuned">Tuned</option></select></label><label>Writing size <select id="size"><option value="1">Regular</option><option value="1.25">Medium</option><option value="1.5">Large</option></select></label><label>First line <select id="title"><option value="no">Plain</option><option value="yes">Underlined</option></select></label></div>
+<p>Use a local model or upload a filled <a href="/sheet">sample sheet</a> instead.</p>
+<input id="samples" aria-label="Filled sheets" type="file" multiple accept=".pdf,.png,.jpg,.jpeg">
+<button id="remove" hidden>Use local model</button>
+</details></section>
 <section id="panel">
 <div class="bar"><h2>Live preview</h2><button id="reset">Reset spacing</button></div>
 <label class="setting" for="letters">Letter spacing <output id="letterValue"></output></label>
@@ -55,6 +79,7 @@ const el=id=>document.getElementById(id)
 let revision=0, timer, busy=false, pending=false, pdf=null, page=0, pages=0, pageJob=0
 function values(){
  const offset=Number(el('letters').value)
+ el('reset').hidden=offset===0 && Number(el('wordGap').value)===6
  el('letterValue').textContent=offset===0?'Default':(offset>0?'+':'')+(offset*.15).toFixed(2)+' pt'
  el('wordValue').textContent=el('wordGap').value+' pt'
 }
@@ -124,6 +149,7 @@ async function refresh(){
    el('save').hidden=false
  }catch(e){
    if(version===revision){
+     el('settings').open=true
      el('status').textContent=e.message
      el('view').hidden=true
      el('empty').hidden=false
@@ -134,18 +160,31 @@ async function refresh(){
    if(pending)refresh()
  }
 }
+let loadedFile=null, savedText=''
+function correction(){
+ el('remember').hidden=!loadedFile || !el('words').value.trim() || el('words').value===savedText
+}
 el('source').onchange=()=>{
+ loadedFile=null
+ el('readTools').hidden=!el('source').files.length
  el('remember').hidden=true
  el('readStatus').textContent=''
 }
 el('remember').onclick=async()=>{
  const data=new FormData()
- data.append('source',el('source').files[0])
- data.append('text',el('words').value)
+ const file=loadedFile,text=el('words').value
+ if(!file || !text.trim())return
+ el('remember').disabled=true
+ data.append('source',file)
+ data.append('text',text)
  try{
   await checked(await fetch('/review',{method:'POST',body:data}))
+  if(file!==loadedFile)return
+  savedText=text
+  correction()
   el('readStatus').textContent='Saved on this computer for this exact file. Auto will use your corrected text.'
- }catch(e){el('readStatus').textContent=e.message}
+ }catch(e){if(file===loadedFile)el('readStatus').textContent=e.message}
+ finally{el('remember').disabled=false}
 }
 el('read').onclick=async()=>{
  const file=el('source').files[0],msg=el('readStatus')
@@ -153,29 +192,45 @@ el('read').onclick=async()=>{
  const data=new FormData()
  data.append('source',file)
  data.append('reader',el('reader').value)
+ const previous=el('words').value
+ if(previous.trim() && !confirm('Replace the current transcript with text from this file?'))return
  msg.textContent='Reading locally…'
+ el('reader').disabled=true
  el('read').disabled=true
  try{
    const r=await checked(await fetch('/read',{method:'POST',body:data}))
    const {text,reader}=await r.json()
    if(file!==el('source').files[0])return
    if(!text.trim())throw Error('No text found. Try a clearer scan or type the text.')
+   if(el('words').value!==previous)throw Error('Your edits were kept. Read the file again to replace them.')
+   if(text.length>12000)throw Error('The transcript exceeds 12,000 characters. Use fewer pages.')
+   loadedFile=file
+   savedText=text
    el('words').value=text
-   el('remember').hidden=false
+   correction()
+   page=0
+   el('paper').scrollTop=0
    msg.textContent=reader+' · Check each line before downloading.'
    update(0)
- }catch(e){msg.textContent=e.message}
- finally{el('read').disabled=false}
+ }catch(e){if(file===el('source').files[0])msg.textContent=e.message}
+ finally{el('reader').disabled=el('read').disabled=false}
 }
 for(const key of ['letters','wordGap'])el(key).oninput=()=>update(180)
-for(const key of ['samples','weights','model','size','title'])el(key).onchange=()=>update(0)
-el('words').oninput=()=>update(500)
+el('samples').onchange=()=>{
+ const active=!!el('samples').files.length
+ el('remove').hidden=!active
+ el('model').disabled=el('weights').disabled=active
+ update(0)
+}
+el('remove').onclick=()=>{el('samples').value='';el('samples').onchange()}
+for(const key of ['weights','model','size','title'])el(key).onchange=()=>update(0)
+el('words').oninput=()=>{correction();update(500)}
 el('reset').onclick=()=>{el('letters').value=0;el('wordGap').value=6;update(0)}
-el('write').onclick=()=>{update(0);el('panel').scrollIntoView({block:'nearest'})}
+
 for(const key of ['prev','next'])el(key).onclick=async()=>{
  const version=revision
  try{await showPage(page+(key==='prev'?-1:1),version);el('paper').scrollTop=0}
- catch(e){if(version===revision)el('status').textContent=e.message}
+ catch(e){if(version===revision){el('status').textContent=e.message;el('prev').disabled=page===0;el('next').disabled=page===pages-1}}
 }
 update(0)
 </script></html>

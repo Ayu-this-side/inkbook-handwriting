@@ -17,7 +17,7 @@ Open [Inkbook](http://127.0.0.1:5132). On macOS or Linux use .venv/bin/python in
 1. Print [Sample.pdf](Sample.pdf). Write one character per box in dark ink. Scan upright and crop to the paper edges.
 2. Upload the completed sheet in the first field. Multiple sheets add variations.
 3. Upload a PDF, PNG or JPEG and select **Read file**, or type into the transcript box. Reading a file replaces the transcript.
-4. Correct recognition errors. The live preview refreshes after a short pause. Select **Preview handwriting** to refresh immediately.
+4. Correct recognition errors. The live preview refreshes after a short pause. Open **Handwriting settings** to change the model or attach a sample sheet.
 5. Move **Letter spacing** to adjust gaps inside words and **Word spacing** to change the gap between words. **Reset spacing** restores the calibrated letter spacing and 6-point word advance.
 6. Use **Previous** and **Next** to review longer documents. **Download PDF** saves the exact PDF used for the live preview.
 
@@ -94,7 +94,7 @@ Place a photo of your writing in `data/letter_update.png`. Use a scale where tal
 Run `python calibrate_spacing.py` and restart Inkbook. Generated words use fitted letter widths and closer lowercase joins. Spaces between words and stored whole-word samples are unchanged. The profile stays in `data/spacing_refs.npz`. Move it aside and restart to restore the default spacing. No model retraining is required.
 ## Read and review handwritten notes
 
-Auto looks for a locally saved transcript keyed by the exact file contents. Otherwise it uses the optional handwriting reader if available, falling back to standard OCR when the model is absent. Choose Handwriting OCR or Standard OCR to bypass saved text. Review names, punctuation, formulas and line breaks before exporting. OCR may guess words or miss lines. Use Save corrected text locally to store the edited transcript in data/reviewed. Remove its text file to forget the correction. This does not train the handwriting generator.
+Auto looks for a locally saved transcript keyed by the exact file contents. Otherwise it uses the optional handwriting reader if available, falling back to standard OCR when the model is absent. Choose Handwriting OCR or Standard OCR to bypass saved text. Review names, punctuation, formulas and line breaks before exporting. OCR may guess words or miss lines. After editing the transcript, use **Save correction** to store the edited transcript in data/reviewed. Remove its text file to forget the correction. This does not train the handwriting generator.
 
 For optional offline English handwriting recognition, install torch, transformers and sentencepiece. Place the files from [Microsoft TrOCR Small Handwritten](https://huggingface.co/microsoft/trocr-small-handwritten) in data/trocr, including config.json, generation_config.json, sentencepiece.bpe.model and pytorch_model.bin. Restart Inkbook. This reader works best with straight single-column lines. The default standard OCR remains available without these extra downloads.
 
