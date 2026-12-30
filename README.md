@@ -127,3 +127,14 @@ of a page in the same split. Use a new, private folder for each dataset.
    raw decoded lines, including case and punctuation, with whitespace-split words.
    It excludes page segmentation and saved corrections. Only install candidate.pt
    as data/trocr/personal.pt after checking the results. Keep the base files intact.
+
+### Notebook pages
+
+The handwriting reader tracks regularly spaced ruling across the scan to reduce
+curvature, suppresses long borders and separates cells using vertical dividers
+or repeated gaps. It reads each detected row left to right, separating cells
+with a slash. It does not recreate a table in the exported PDF. Pages without
+a reliable ruling pattern use the original line detector. Check borderless
+columns, short labels, equations and cropped margins before export.
+Run `python check_layout.py` for synthetic curvature, blank ruling and column
+tests. The layout step runs at inference time and needs no new weights.

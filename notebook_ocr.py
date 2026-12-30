@@ -112,20 +112,24 @@ def segments(crop):
     return [crop],''
 
 def handwritten(im,personal=False):
-    crops=list(lines(im))
+    from page_layout import layout
+    crops=layout(im,lines)
     if not crops:return ''
-    groups=[segments(crop) for _,crop in crops]
+    groups=[segments(crop) for _,crop,_ in crops]
     readings=iter(recognize([part for parts,_ in groups for part in parts],personal))
     texts=[sep.join(next(readings) for _ in parts) for parts,sep in groups]
     rows=[]
     previous=None
-    for ((left,top,right,bottom),_),text in zip(crops,texts):
+    for ((left,top,right,bottom),_,continuation),text in zip(crops,texts):
         if previous is not None and top-previous>.25*(bottom-top):
             rows.append('')
         text=re.sub(r"[_]{4,}", "", text).strip()
         text=re.sub(r'\s+([.,:;!?])',r'\1',text)
         if text.endswith('. "') and text.count('"')==1:text=text[:-2]
-        rows.append(text)
+        if continuation and rows:
+            rows[-1]+=" / "+text
+        else:
+            rows.append(text)
         previous=bottom
     return '\n'.join(rows).strip()
 

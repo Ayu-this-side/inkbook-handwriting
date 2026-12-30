@@ -36,7 +36,7 @@ def validate_source(upload):
     return upload
 
 
-def pages(f):
+def pages(f, *, notebook=False):
     validate_source(f)
     data=f.read()
     if data.startswith(b"%PDF"):
@@ -45,6 +45,8 @@ def pages(f):
             if d.page_count>20: raise ValueError("Use up to 20 pages.")
             for p in d:
                 z=2400/max(p.rect.width,p.rect.height)
+                if notebook and p.rect.height>=p.rect.width:
+                    z=min(z,1400/p.rect.width)
                 pix=p.get_pixmap(matrix=pdf.Matrix(z,z),colorspace=pdf.csGRAY)
                 yield Image.frombytes("L",(pix.width,pix.height),pix.samples)
     else:
@@ -101,7 +103,7 @@ def read():
     use_hand=mode in ("hand","original") or (mode=="auto" and ready)
     personal=use_hand and mode!="original" and PERSONAL.is_file()
     lines=[]
-    for im in pages(upload):
+    for im in pages(upload,notebook=use_hand):
         if use_hand:
             lines.append(handwritten(im,personal=personal))
         else:
