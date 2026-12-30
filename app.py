@@ -4,6 +4,7 @@ from functools import lru_cache
 import pymupdf as pdf
 import numpy as np
 from PIL import Image, ImageOps
+from werkzeug.exceptions import HTTPException
 from flask import Flask, request, send_file, jsonify
 
 app = Flask(__name__)
@@ -25,10 +26,22 @@ def sheet():
     p.insert_text((34,822),"Scan the whole page upright, cropped to the paper edges. Use a second copy for more variation.",fontsize=10)
     d.save("Sample.pdf")
 
+def validate_source(upload):
+    if not upload:
+        raise ValueError("Choose a PDF, JPEG or PNG.")
+    header=upload.read(8)
+    upload.seek(0)
+    if not header.startswith((b"%PDF-", b"\xff\xd8\xff", b"\x89PNG\r\n\x1a\n")):
+        raise ValueError("Choose a valid PDF, JPEG or PNG.")
+    return upload
+
+
 def pages(f):
+    validate_source(f)
     data=f.read()
     if data.startswith(b"%PDF"):
         with pdf.open(stream=data,filetype="pdf") as d:
+            if d.needs_pass or not d.page_count: raise ValueError("Choose an unlocked PDF containing pages.")
             if d.page_count>20: raise ValueError("Use up to 20 pages.")
             for p in d:
                 z=2400/max(p.rect.width,p.rect.height)
@@ -63,8 +76,11 @@ def template(): return send_file("Sample.pdf",as_attachment=True)
 @app.post("/review")
 def review():
     from notebook_ocr import transcript_path
-    path=transcript_path(request.files["source"])
-    text=request.form["text"].strip()
+    upload=validate_source(request.files.get("source"))
+    next(pages(upload))
+    upload.seek(0)
+    path=transcript_path(upload)
+    text=request.form.get("text","").strip()
     if not text or len(text)>12000:raise ValueError("Enter 1 to 12,000 characters.")
     path.parent.mkdir(parents=True,exist_ok=True)
     path.write_text(text,encoding="utf8")
@@ -73,9 +89,10 @@ def review():
 @app.post("/read")
 def read():
     from notebook_ocr import MODEL,transcript_path,handwritten,group_boxes
-    upload=request.files["source"]
+    upload=validate_source(request.files.get("source"))
     path=transcript_path(upload)
     mode=request.form.get("reader","auto")
+    if mode not in ("auto","standard","hand"):raise ValueError("Unknown reader.")
     if mode=="auto" and path.is_file():
         return jsonify(text=path.read_text(encoding="utf8"),reader="Saved transcript")
     ready=all((MODEL/f).is_file() for f in ("pytorch_model.bin","config.json","sentencepiece.bpe.model"))
@@ -97,7 +114,7 @@ MODELS = ('ann', 'hybrid', 'cnn', 'rnn')
 @app.post("/write")
 def write():
     s=profile(im for f in request.files.getlist("sample") for im in pages(f))
-    text=request.form["text"].strip().replace("’","'").replace("–","-")
+    text=request.form.get("text","").strip().replace("’","'").replace("–","-")
     if not text or len(text)>12000: raise ValueError("Enter 1 to 12,000 characters.")
     import handwriting
     natural=not request.files.getlist("sample")
@@ -106,9 +123,11 @@ def write():
     if not -6 <= tracking <= 20 or not 1 <= word_gap <= 24:
         raise ValueError("Spacing is outside the supported range.")
     model=request.form.get("model","ann")
+    if request.form.get("weights","original") not in ("original","tuned"):raise ValueError("Unknown weights.")
     tuned=request.form.get("weights")=="tuned"
     def render(word):
         return handwriting.render(word,rng,False if model=="ann" else model,tuned=tuned,tracking=tracking)
+    if not natural and not s:raise ValueError("No handwriting found. Upload a filled sample sheet.")
     if natural:
         if model not in MODELS:
             raise ValueError("Unknown handwriting model. Refresh the page.")
@@ -181,7 +200,18 @@ def preview():
         return png,200,{"Content-Type":"image/png","X-Pages":str(len(doc)),"Cache-Control":"no-store"}
 
 @app.errorhandler(Exception)
-def error(e): return jsonify(error=str(e)),400
+def error(e):
+    if isinstance(e, HTTPException):
+        response=e.get_response()
+        response.data=jsonify(error="File too large. Maximum 40 MB." if e.code==413 else e.description).data
+        response.content_type="application/json"
+        return response
+    if isinstance(e,(pdf.FileDataError, pdf.EmptyFileError, Image.UnidentifiedImageError)):
+        return jsonify(error="Cannot open this file. Check that it is a readable image or PDF."),400
+    if isinstance(e,ValueError):
+        return jsonify(error=str(e)),400
+    app.logger.exception("Inkbook request failed")
+    return jsonify(error="Could not complete this request. Please retry."),500
 
 if __name__=="__main__":
     if not Path("Sample.pdf").exists(): sheet()
