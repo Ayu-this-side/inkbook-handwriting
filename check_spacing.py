@@ -17,7 +17,7 @@ for c,x,y in app.cells():
 import sys
 for name in ['sheet']+(list(app.MODELS) if '--models' in sys.argv else []):
     def make(l,w):
-        opts=dict(model=name,weights='tuned',text='test zebra',letters=l,words=w)
+        opts=dict(model=name,text='past zebra',letters=l,words=w)
         if name=='sheet':opts['sample']=(io.BytesIO(sheet.tobytes()),'sheet.pdf')
         return export(**opts)
     tight,normal,loose,spaces=[coords(make(*args)) for args in [(-6,6),(0,6),(20,6),(0,24)]]

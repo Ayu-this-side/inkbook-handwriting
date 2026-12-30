@@ -151,11 +151,11 @@ def generate(token,rng,hybrid=False,tuned=False,tracking=0):
         if tuned:
             # The weighted loss increases background probabilities. Use the original
             # alphabet as an ink prior and limit additions beyond its stroke edges.
-            ref=replacements().get(c,anchors()[c]) if name in ("ann","hybrid") else anchors()[c]
+            ref=replacements().get(c,anchors()[c])
             support=cv2.dilate(ref,np.ones((3,3),np.uint8))
             a=.65*ref+.35*np.clip((a-.12)/.84,0,1)*np.minimum(1,support+.18)
         width=widths[c]
-        if tuned and name in ("ann","hybrid") and c in replacements():
+        if tuned and c in replacements():
             width=dict(t=15,s=13,b=14,r=18,p=12)[c]
         w=round(width*rng.uniform(2.84,3.12)*factors.get(c,1))
         g=cv2.resize(a,(w,147),interpolation=cv2.INTER_CUBIC)
@@ -174,7 +174,7 @@ def render(word,rng,hybrid=False,tuned=False,tracking=0):
     bank,_=load()
     result=[]
     for token in re.findall('[a-zA-Z]+|.',word):
-        if bank.get(token) and not (tuned and len(token)<=2) and not (tuned and hybrid in (False,True,"hybrid","ann") and any(c in replacements() for c in token)):
+        if bank.get(token) and not (tuned and len(token)<=2) and not (tuned and any(c in replacements() for c in token)):
             g=rng.choice(bank[token])
             result.append(space_sample(cv2.resize(g,None,fx=3,fy=3,interpolation=cv2.INTER_CUBIC),token,tracking))
         else:

@@ -127,18 +127,15 @@ def write():
     if not -6 <= tracking <= 20 or not 1 <= word_gap <= 24:
         raise ValueError("Spacing is outside the supported range.")
     model=request.form.get("model","ann")
-    if request.form.get("weights","original") not in ("original","tuned"):raise ValueError("Unknown weights.")
-    tuned=request.form.get("weights")=="tuned"
+    # Older clients may still send a weights field. Always use the tuned generator.
     def render(word):
-        return handwriting.render(word,rng,False if model=="ann" else model,tuned=tuned,tracking=tracking)
+        return handwriting.render(word,rng,False if model=="ann" else model,tuned=True,tracking=tracking)
     if not natural and not s:raise ValueError("No handwriting found. Upload a filled sample sheet.")
     if natural:
         if model not in MODELS:
             raise ValueError("Unknown handwriting model. Refresh the page.")
-        if tuned and not (handwriting.ROOT / f"data/search/{model}.pt").is_file():
-            raise ValueError("Tuned weights unavailable. Select Original or run tune.py.")
-        if not tuned and model!="ann" and not (handwriting.ROOT / f"data/{model}.pt").is_file():
-            raise ValueError("Train this model first or select ANN.")
+        if not any((handwriting.ROOT / "data" / folder / f"{model}.pt").is_file() for folder in ("letters","search")):
+            raise ValueError("Tuned weights unavailable. Run tune.py to prepare this model.")
         if not all((handwriting.ROOT / f).is_file() for f in ("natural.npz","decoder.npz")):
             raise ValueError("Upload a completed sample sheet or train a local profile first.")
         s=handwriting.load()[0]

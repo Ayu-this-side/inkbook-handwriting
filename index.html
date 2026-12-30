@@ -57,7 +57,7 @@ button.primary:hover:not(:disabled),#save:hover{background:#094d44}
 <div class="bar"><label for="words">Transcript</label><button id="remember" hidden>Save correction</button></div>
 <textarea id="words" rows="8" maxlength="12000" placeholder="Type or paste your assignment here…"></textarea>
 <details id="settings"><summary>Handwriting settings</summary>
-<div class="grid"><label>Local model <select id="model"><option value="ann">ANN</option><option value="hybrid">CNN + LSTM</option><option value="cnn">CNN</option><option value="rnn">RNN</option></select></label><label>Weights <select id="weights"><option value="original">Original</option><option value="tuned">Tuned</option></select></label><label>Writing size <select id="size"><option value="1">Regular</option><option value="1.25">Medium</option><option value="1.5">Large</option></select></label><label>First line <select id="title"><option value="no">Plain</option><option value="yes">Underlined</option></select></label></div>
+<div class="grid"><label>Tuned model <select id="model"><option value="ann">ANN</option><option value="hybrid">CNN + LSTM</option><option value="cnn">CNN</option><option value="rnn">RNN</option></select></label><label>Writing size <select id="size"><option value="1">Regular</option><option value="1.25">Medium</option><option value="1.5">Large</option></select></label><label>First line <select id="title"><option value="no">Plain</option><option value="yes">Underlined</option></select></label></div>
 <p>Use a local model or upload a filled <a href="/sheet">sample sheet</a> instead.</p>
 <input id="samples" aria-label="Filled sheets" type="file" multiple accept=".pdf,.png,.jpg,.jpeg">
 <button id="remove" hidden>Use local model</button>
@@ -135,7 +135,7 @@ async function refresh(){
  try{
    const data=new FormData()
    for(const file of el('samples').files)data.append('sample',file)
-   for(const key of ['weights','model','letters','size','title'])data.append(key,el(key).value)
+   for(const key of ['model','letters','size','title'])data.append(key,el(key).value)
    data.append('words',el('wordGap').value)
    data.append('text',el('words').value)
    const r=await checked(await fetch('/write',{method:'POST',body:data}))
@@ -219,11 +219,11 @@ for(const key of ['letters','wordGap'])el(key).oninput=()=>update(180)
 el('samples').onchange=()=>{
  const active=!!el('samples').files.length
  el('remove').hidden=!active
- el('model').disabled=el('weights').disabled=active
+ el('model').disabled=active
  update(0)
 }
 el('remove').onclick=()=>{el('samples').value='';el('samples').onchange()}
-for(const key of ['weights','model','size','title'])el(key).onchange=()=>update(0)
+for(const key of ['model','size','title'])el(key).onchange=()=>update(0)
 el('words').oninput=()=>{correction();update(500)}
 el('reset').onclick=()=>{el('letters').value=0;el('wordGap').value=6;update(0)}
 

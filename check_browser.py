@@ -25,8 +25,7 @@ def exercise(page, url):
     for m in app.MODELS:
         loc('model').select_option(m)
         ready()
-    loc('weights').select_option('tuned')
-    ready()
+    assert loc('weights').count()==0
     for k,v in [('size','1.5'),('title','yes')]:
         loc(k).select_option(v)
         ready()
@@ -41,10 +40,10 @@ def exercise(page, url):
     for c,x,y in app.cells():sheet[0].insert_text((x+20,y+39),c,fontsize=27)
     loc('samples').set_input_files(dict(name='filled.pdf',mimeType='application/pdf',buffer=sheet.tobytes()))
     ready()
-    expect(loc('weights')).to_be_disabled()
+    expect(loc('model')).to_be_disabled()
     loc('remove').click()
     ready()
-    expect(loc('weights')).to_be_enabled()
+    expect(loc('model')).to_be_enabled()
     loc('words').fill('Test\n'*38)
     ready()
     loc('next').click()
