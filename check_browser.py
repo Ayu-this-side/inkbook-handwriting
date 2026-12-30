@@ -35,7 +35,7 @@ def exercise(page, url):
     expect(loc('inkValue')).to_have_text('105%')
     expect(loc('smoothValue')).to_have_text('60%')
     loc('reset').click()
-    expect(loc('smoothValue')).to_have_text('55%')
+    expect(loc('smoothValue')).to_have_text('55% (D)')
     expect(loc('inkValue')).to_have_text('100%')
     ready()
     assert loc('letters').input_value()=='0' and loc('wordGap').input_value()=='6'

@@ -180,3 +180,60 @@ def render(word,rng,hybrid=False,tuned=False,tracking=0):
         else:
             result.append(generate(token,rng,hybrid,tuned,tracking))
     return Image.fromarray(join_masks(result,tracking))
+
+
+DEFAULT_SMOOTHNESS = 55
+
+
+def _soften(mask, amount):
+    """Round uneven ink contours without moving the word or blurring the paper."""
+    if not amount:
+        return mask
+    strength=amount/100
+    alpha=np.asarray(mask,dtype=np.float32)/255
+    # Smooth the contour, then restore contrast around the pen edge.
+    soft=cv2.GaussianBlur(alpha,(0,0),.45+1.55*strength,borderType=cv2.BORDER_CONSTANT)
+    rounded=np.clip((soft-.38)*1.85+.38,0,1)
+    # Keep hairlines and small dots that a hard threshold would erase.
+    rounded=np.maximum(rounded,soft*.32)
+    blend=min(1,strength*1.75)
+    out=alpha*(1-blend)+rounded*blend
+    return Image.fromarray(np.rint(out*255).astype(np.uint8))
+
+
+def _rounded_contours(mask, radius):
+    """Smooth closed pen outlines along their length, including inner loops."""
+    padded = np.pad(np.asarray(mask), 12)
+    blurred = cv2.GaussianBlur(padded, (0, 0), 1.2)
+    contours, _ = cv2.findContours((blurred > 82).astype(np.uint8),
+                                   cv2.RETR_LIST, cv2.CHAIN_APPROX_NONE)
+    canvas = np.zeros((padded.shape[0]*3, padded.shape[1]*3), np.uint8)
+    loops = []
+    for contour in contours:
+        if len(contour) < 7:
+            continue
+        points = contour[:, 0].astype(np.float32)
+        sigma = min(radius, len(points)/14)
+        offsets = np.arange(-int(sigma*3), int(sigma*3)+1)
+        weights = np.exp(-.5*(offsets/sigma)**2)
+        weights /= weights.sum()
+        curve = sum(np.roll(points, shift, axis=0)*weight
+                    for weight, shift in zip(weights, offsets))
+        loops.append(np.rint((curve+.5)*3-1).astype(np.int32))
+    if not loops:
+        return mask
+    cv2.fillPoly(canvas, loops, 231, lineType=cv2.LINE_AA)
+    canvas = cv2.erode(canvas, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5)))
+    reduced = cv2.resize(canvas, padded.shape[::-1], interpolation=cv2.INTER_AREA)
+    return Image.fromarray(reduced[12:-12, 12:-12])
+
+
+def smooth_strokes(mask, amount=DEFAULT_SMOOTHNESS):
+    """Option D at the default, with a continuous transition on either side."""
+    if not amount:
+        return mask
+    low = min(1., amount/DEFAULT_SMOOTHNESS)
+    high = max(0., (amount-DEFAULT_SMOOTHNESS)/(100-DEFAULT_SMOOTHNESS))
+    soft = _soften(mask, 100*low)
+    contours = _rounded_contours(mask, 1+low+1.6*high)
+    return Image.blend(soft, contours, .46*low+.42*high)
