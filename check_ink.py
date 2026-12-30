@@ -21,3 +21,26 @@ def test_balance():
 if __name__=="__main__":
     test_balance()
     print("Ink balance passed")
+
+def test_pdf_intensity():
+    client=app.app.test_client()
+    for v in (39,161,"invalid"):
+        assert client.post("/write",data=dict(text="a",intensity=v)).status_code==400
+    for model in app.MODELS:
+        images=[]
+        for v in (40,100,160):
+            response=client.post("/write",data=dict(text="Bright past zebras",model=model,title="yes",intensity=v))
+            assert response.status_code==200,response.data[:200]
+            preview=client.post("/preview",data=response.data,content_type="application/pdf")
+            with app.pdf.open(stream=response.data,filetype="pdf") as doc:
+                pix=doc[0].get_pixmap(matrix=app.pdf.Matrix(2,2))
+                assert preview.data==pix.tobytes("png")
+                images.append(np.frombuffer(pix.samples,dtype=np.uint8).reshape(pix.height,pix.width,3))
+        light,normal,dark=images
+        assert light[:160].mean()>normal[:160].mean()>dark[:160].mean()
+        assert np.array_equal(light[170:],dark[170:])
+        print(model,"intensity and PDF preview passed")
+
+if __name__=="__main__":
+    import sys
+    if "--models" in sys.argv:test_pdf_intensity()

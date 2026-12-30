@@ -18,7 +18,7 @@ Open [Inkbook](http://127.0.0.1:5132). On macOS or Linux use .venv/bin/python in
 2. Upload the completed sheet in the first field. Multiple sheets add variations.
 3. Upload a PDF, PNG or JPEG and select **Read file**, or type into the transcript box. Reading a file replaces the transcript.
 4. Correct recognition errors. The live preview refreshes after a short pause. Open **Handwriting settings** to change the model or attach a sample sheet.
-5. Move **Letter spacing** to adjust gaps inside words and **Word spacing** to change the gap between words. **Reset spacing** restores the calibrated letter spacing and 6-point word advance.
+5. Move **Letter spacing** to adjust gaps inside words and **Word spacing** to change the gap between words. **Ink intensity** adjusts every page from 40% to 160%. **Reset sliders** restores balanced ink at 100%, calibrated letter spacing and 6-point word spacing.
 6. Use **Previous** and **Next** to review longer documents. **Download PDF** saves the exact PDF used for the live preview.
 
 The letter slider changes spacing in 0.15-point increments. Saved word samples use estimated letter boundaries, so large adjustments may separate joined strokes. With a completed sheet, the app adjusts the positions of the individual glyphs instead.

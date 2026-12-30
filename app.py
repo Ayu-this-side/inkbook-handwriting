@@ -135,6 +135,15 @@ def write():
     if not text or len(text)>12000: raise ValueError("Enter 1 to 12,000 characters.")
     import handwriting
     natural=not request.files.getlist("sample")
+    intensity=int(request.form.get("intensity",100))
+    if not 40<=intensity<=160:
+        raise ValueError("Ink intensity must be between 40% and 160%.")
+    strength=intensity/100
+    # Deepen saturated strokes too, without changing the paper or ruling.
+    shade=1-max(0,strength-1)
+    color=tuple(round(v*shade) for v in (23,54,124))
+    underline=tuple(v*shade for v in (.1,.2,.4))
+    opacity=[min(255,round(v*strength)) for v in range(256)]
     tracking=int(request.form.get("letters",0))
     word_gap=int(request.form.get("words",6))
     if not -6 <= tracking <= 20 or not 1 <= word_gap <= 24:
@@ -169,7 +178,7 @@ def write():
     for word in re.findall(r"\n|[^\S\n]+|\S+",text):
         if word=="\n":
             if title and x>72:
-                p.draw_line((72,y+4),(x-2,y+4),color=(.1,.2,.4),width=.8)
+                p.draw_line((72,y+4),(x-2,y+4),color=underline,width=.8,stroke_opacity=min(1,strength))
             title=False
             x,y=72,y+round(24*size)
             continue
@@ -194,13 +203,13 @@ def write():
             if x+w>560: x,y=72,y+round(24*size)
             if y>792: p,x,y=new()
             top=y-size*(13.8 if natural else 16.2)+rng.uniform(-.45,.45)
-            ink=Image.new("RGBA",g.size,(23,54,124))
-            ink.putalpha(balance_ink(g))
+            ink=Image.new("RGBA",g.size,color)
+            ink.putalpha(balance_ink(g).point(opacity))
             buf=io.BytesIO()
             ink.save(buf,"PNG")
             p.insert_image((x,top,x+w,top+g.height*.15*size),stream=buf.getvalue())
             x+=w+1.65*size+(extra if index+1<len(glyphs) else 0)
-    if title and x>72:p.draw_line((72,y+4),(x-2,y+4),color=(.1,.2,.4),width=.8)
+    if title and x>72:p.draw_line((72,y+4),(x-2,y+4),color=underline,width=.8,stroke_opacity=min(1,strength))
     return send_file(io.BytesIO(doc.tobytes(garbage=4,deflate=True)),download_name="Handwriting.pdf",mimetype="application/pdf")
 
 @app.post("/preview")
