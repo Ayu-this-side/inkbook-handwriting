@@ -29,11 +29,13 @@ def exercise(page, url):
     for k,v in [('size','1.5'),('title','yes')]:
         loc(k).select_option(v)
         ready()
-    for k in ['letters','wordGap','intensity']:
+    for k in ['letters','wordGap','intensity','smoothness']:
         loc(k).press('ArrowRight')
         ready()
     expect(loc('inkValue')).to_have_text('105%')
+    expect(loc('smoothValue')).to_have_text('60%')
     loc('reset').click()
+    expect(loc('smoothValue')).to_have_text('55%')
     expect(loc('inkValue')).to_have_text('100%')
     ready()
     assert loc('letters').input_value()=='0' and loc('wordGap').input_value()=='6'

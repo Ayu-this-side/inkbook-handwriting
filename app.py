@@ -115,6 +115,22 @@ def read():
 
 MODELS = ('ann', 'hybrid', 'cnn', 'rnn')
 
+def smooth_strokes(mask, amount):
+    """Round uneven ink contours without moving the word or blurring the paper."""
+    if not amount:
+        return mask
+    import cv2
+    strength=amount/100
+    alpha=np.asarray(mask,dtype=np.float32)/255
+    # Smooth the contour, then restore contrast around the pen edge.
+    soft=cv2.GaussianBlur(alpha,(0,0),.45+1.55*strength,borderType=cv2.BORDER_CONSTANT)
+    rounded=np.clip((soft-.38)*1.85+.38,0,1)
+    # Keep hairlines and small dots that a hard threshold would erase.
+    rounded=np.maximum(rounded,soft*.32)
+    blend=min(1,strength*1.75)
+    out=alpha*(1-blend)+rounded*blend
+    return Image.fromarray(np.rint(out*255).astype(np.uint8))
+
 def balance_ink(mask):
     """Match local pen density at preview scale, keeping soft stroke edges."""
     import cv2
@@ -135,6 +151,9 @@ def write():
     if not text or len(text)>12000: raise ValueError("Enter 1 to 12,000 characters.")
     import handwriting
     natural=not request.files.getlist("sample")
+    smoothness=int(request.form.get("smoothness",55))
+    if not 0<=smoothness<=100:
+        raise ValueError("Smoothness must be between 0% and 100%.")
     intensity=int(request.form.get("intensity",100))
     if not 40<=intensity<=160:
         raise ValueError("Ink intensity must be between 40% and 160%.")
@@ -204,7 +223,7 @@ def write():
             if y>792: p,x,y=new()
             top=y-size*(13.8 if natural else 16.2)+rng.uniform(-.45,.45)
             ink=Image.new("RGBA",g.size,color)
-            ink.putalpha(balance_ink(g).point(opacity))
+            ink.putalpha(smooth_strokes(balance_ink(g),smoothness).point(opacity))
             buf=io.BytesIO()
             ink.save(buf,"PNG")
             p.insert_image((x,top,x+w,top+g.height*.15*size),stream=buf.getvalue())

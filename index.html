@@ -66,6 +66,8 @@ button.primary:hover:not(:disabled),#save:hover{background:#094d44}
 <div class="bar"><h2>Live preview</h2><button id="reset">Reset sliders</button></div>
 <label class="setting" for="intensity">Ink intensity <output id="inkValue" for="intensity">100%</output></label>
 <input type="range" id="intensity" min="40" max="160" step="5" value="100">
+<label class="setting" for="smoothness">Stroke smoothness <output id="smoothValue" for="smoothness">55%</output></label>
+<input type="range" id="smoothness" min="0" max="100" step="5" value="55">
 <label class="setting" for="letters">Letter spacing <output id="letterValue"></output></label>
 <input type="range" id="letters" min="-6" max="20" value="0" step="1">
 <label class="setting" for="wordGap">Word spacing <output id="wordValue"></output></label>
@@ -81,7 +83,8 @@ const el=id=>document.getElementById(id)
 let revision=0, timer, busy=false, pending=false, pdf=null, page=0, pages=0, pageJob=0
 function values(){
  const offset=Number(el('letters').value)
- el('reset').hidden=offset===0 && Number(el('wordGap').value)===6 && Number(el('intensity').value)===100
+ el('reset').hidden=offset===0 && Number(el('wordGap').value)===6 && Number(el('intensity').value)===100 && Number(el('smoothness').value)===55
+ el('smoothValue').textContent=el('smoothness').value+'%'
  el('inkValue').textContent=el('intensity').value+'%'
  el('letterValue').textContent=offset===0?'Default':(offset>0?'+':'')+(offset*.15).toFixed(2)+' pt'
  el('wordValue').textContent=el('wordGap').value+' pt'
@@ -138,7 +141,7 @@ async function refresh(){
  try{
    const data=new FormData()
    for(const file of el('samples').files)data.append('sample',file)
-   for(const key of ['model','letters','intensity','size','title'])data.append(key,el(key).value)
+   for(const key of ['model','letters','intensity','smoothness','size','title'])data.append(key,el(key).value)
    data.append('words',el('wordGap').value)
    data.append('text',el('words').value)
    const r=await checked(await fetch('/write',{method:'POST',body:data}))
@@ -218,7 +221,7 @@ el('read').onclick=async()=>{
  }catch(e){if(file===el('source').files[0])msg.textContent=e.message}
  finally{el('reader').disabled=el('read').disabled=false}
 }
-for(const key of ['letters','wordGap','intensity'])el(key).oninput=()=>update(180)
+for(const key of ['letters','wordGap','intensity','smoothness'])el(key).oninput=()=>update(180)
 el('samples').onchange=()=>{
  const active=!!el('samples').files.length
  el('remove').hidden=!active
@@ -228,7 +231,7 @@ el('samples').onchange=()=>{
 el('remove').onclick=()=>{el('samples').value='';el('samples').onchange()}
 for(const key of ['model','size','title'])el(key).onchange=()=>update(0)
 el('words').oninput=()=>{correction();update(500)}
-el('reset').onclick=()=>{el('letters').value=0;el('wordGap').value=6;el('intensity').value=100;update(0)}
+el('reset').onclick=()=>{el('letters').value=0;el('wordGap').value=6;el('intensity').value=100;el('smoothness').value=55;update(0)}
 
 for(const key of ['prev','next'])el(key).onclick=async()=>{
  const version=revision
