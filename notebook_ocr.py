@@ -75,16 +75,50 @@ def transcript_path(upload):
     upload.seek(0)
     return ROOT/'reviewed'/(key+'.txt')
 
+def segments(crop):
+    """Keep isolated arrows out of the language decoder and limit horizontal compression."""
+    ink=(np.asarray(crop)<155).astype('uint8')
+    h,w=ink.shape
+    _,labels,stats,_=cv2.connectedComponentsWithStats(ink)
+    for idx,(x,y,width,height,area) in enumerate(stats[1:],1):
+        if not (height>=max(8,h*.16) and 1.2*height<width<3*height
+                and min(x,w-x-width)>h*.5 and area>width):continue
+        component=labels[y:y+height,x:x+width]==idx
+        yy,xx=np.nonzero(component)
+        u=xx/(width-1)
+        v=yy/(height-1)
+        # Thin central shaft, upper and lower diagonals converging on the right.
+        shaft=v[u<.5]
+        if len(shaft)<width*.4 or np.mean(abs(shaft-.5)<.18)<.9:continue
+        if not all(np.any((u>.38)&(u<.82)&side) for side in (v<.16,v>.84)):continue
+        if not np.any((u>.88)&(abs(v-.5)<.15)):continue
+        if np.mean((abs(v-.5)<.15)|((u>.38)&(abs(abs(v-.5)-(1-u)*1.25)<.19)))<.87:continue
+        if np.any(ink[:,x:x+width].sum(0)-component.sum(0)>h*.04):continue
+        return [crop.crop((0,0,x,h)),crop.crop((x+width,0,w,h))],' → '
+    if w>13*h:
+        blank=ink.sum(0)<max(3,round(h*.045))
+        gaps=np.flatnonzero(np.diff(np.r_[False,blank,False])).reshape(-1,2)
+        choices=[(b-a,(a+b)//2) for a,b in gaps if b-a>.3*h and .32*w<(a+b)/2<.68*w]
+        if choices:
+            _,mid=max(choices)
+            return [crop.crop((0,0,mid,h)),crop.crop((mid,0,w,h))],' '
+    return [crop],''
+
 def handwritten(im):
     crops=list(lines(im))
     if not crops:return ''
-    texts=recognize([crop for _,crop in crops])
+    groups=[segments(crop) for _,crop in crops]
+    readings=iter(recognize([part for parts,_ in groups for part in parts]))
+    texts=[sep.join(next(readings) for _ in parts) for parts,sep in groups]
     rows=[]
     previous=None
     for ((left,top,right,bottom),_),text in zip(crops,texts):
         if previous is not None and top-previous>.25*(bottom-top):
             rows.append('')
-        rows.append(re.sub(r"[_]{4,}", "", text).strip())
+        text=re.sub(r"[_]{4,}", "", text).strip()
+        text=re.sub(r'\s+([.,:;!?])',r'\1',text)
+        if text.endswith('. "') and text.count('"')==1:text=text[:-2]
+        rows.append(text)
         previous=bottom
     return '\n'.join(rows).strip()
 

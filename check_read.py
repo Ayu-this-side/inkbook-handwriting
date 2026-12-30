@@ -30,3 +30,21 @@ assert client.post("/preview",data=b"bad pdf").status_code==400
 with patch.dict(app.app.config,MAX_CONTENT_LENGTH=10):
     assert client.post("/preview",data=b"x"*11).status_code==413
 print("HTTP error checks passed")
+
+from PIL import Image, ImageDraw
+row=Image.new("L",(500,90),255)
+pen=ImageDraw.Draw(row)
+for x in (30,350):
+    pen.rectangle((x,25,x+110,65),outline=0,width=3)
+pen.line([(210,45),(260,45)],fill=0,width=3)
+assert ocr.segments(row)[1]==""
+pen.line([(240,30),(260,45),(240,60)],fill=0,width=3)
+parts,separator=ocr.segments(row)
+assert separator==" \u2192 " and len(parts)==2
+wide=Image.new("L",(1450,90),255)
+draw=ImageDraw.Draw(wide)
+for x in (20,770):
+    draw.rectangle((x,20,x+650,65),outline=0,width=4)
+parts,separator=ocr.segments(wide)
+assert separator==" " and sum(c.width for c in parts)==wide.width
+print("Arrow and long-line segmentation checks passed")
