@@ -115,6 +115,19 @@ def read():
 
 MODELS = ('ann', 'hybrid', 'cnn', 'rnn')
 
+def balance_ink(mask):
+    """Match local pen density at preview scale, keeping soft stroke edges."""
+    import cv2
+    alpha=np.asarray(mask,dtype=np.float32)/255
+    # Estimate nearby stroke strength, ignoring isolated background pixels.
+    density=cv2.GaussianBlur(alpha,(0,0),1.6,borderType=cv2.BORDER_CONSTANT)
+    peak=cv2.dilate(density,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(7,7)))
+    gain=np.clip(.80/np.maximum(peak,.15),.80,2.5)
+    # Spread only faint strokes slightly so they survive PDF downsampling.
+    expanded=cv2.dilate(alpha,cv2.getStructuringElement(cv2.MORPH_CROSS,(3,3)))
+    alpha+=np.clip((gain-1)*.65,0,.75)*(expanded-alpha)
+    return Image.fromarray(np.rint(np.minimum(alpha*gain,1)*255).astype(np.uint8))
+
 @app.post("/write")
 def write():
     s=profile(im for f in request.files.getlist("sample") for im in pages(f))
@@ -182,7 +195,7 @@ def write():
             if y>792: p,x,y=new()
             top=y-size*(13.8 if natural else 16.2)+rng.uniform(-.45,.45)
             ink=Image.new("RGBA",g.size,(23,54,124))
-            ink.putalpha(g)
+            ink.putalpha(balance_ink(g))
             buf=io.BytesIO()
             ink.save(buf,"PNG")
             p.insert_image((x,top,x+w,top+g.height*.15*size),stream=buf.getvalue())
