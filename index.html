@@ -52,7 +52,7 @@ button.primary:hover:not(:disabled),#save:hover{background:#094d44}
 <h2>Assignment</h2>
 <p>Type below or read a PDF, JPEG or PNG. Check the transcript before downloading.</p>
 <input id="source" aria-label="Assignment" type="file" accept=".pdf,.png,.jpg,.jpeg">
-<div class="bar" id="readTools" hidden><label>Reader <select id="reader"><option value="auto">Auto · saved first</option><option value="hand">Handwriting OCR</option><option value="original">Original handwriting OCR</option><option value="standard">Standard OCR</option></select></label><button class="primary" id="read">Read file</button></div>
+<div class="bar" id="readTools" hidden><label>Reader <select id="reader"><option value="auto">Auto · saved first</option><option value="vision">Vision OCR · Qwen3-VL</option><option value="hand">Handwriting OCR</option><option value="original">Original handwriting OCR</option><option value="standard">Standard OCR</option></select></label><button class="primary" id="read">Read file</button></div>
 <p id="readStatus" role="status"></p>
 <div class="bar"><label for="words">Transcript</label><button id="remember" hidden>Save correction</button></div>
 <textarea id="words" rows="8" maxlength="12000" placeholder="Type or paste your assignment here…"></textarea>
@@ -200,7 +200,7 @@ el('read').onclick=async()=>{
  data.append('reader',el('reader').value)
  const previous=el('words').value
  if(previous.trim() && !confirm('Replace the current transcript with text from this file?'))return
- msg.textContent='Reading locally…'
+ msg.textContent=el('reader').value==='vision'?'Reading with local Qwen3-VL… This can take a few minutes per page.':'Reading locally…'
  el('reader').disabled=true
  el('read').disabled=true
  try{

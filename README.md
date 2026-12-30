@@ -2,6 +2,19 @@
 
 Inkbook is a local Flask app that turns an editable transcript into a ruled, handwritten PDF. Start with a scan or type your own text. A printed sample sheet is enough to try the app without training a neural network.
 
+## Why use Qwen3-VL for handwritten notes?
+
+Inkbook’s fine-tuned TrOCR reads one cropped line at a time. Qwen3-VL 2B reads the whole page, so it can use nearby sentences and list structure to interpret unclear handwriting. On one technical note, TrOCR read “convolution” as “nonmalation” and “YOLO” as “HOLD”. Qwen3-VL got both right and preserved all three bullet points.
+
+| Same 39-word photo | Word errors | Character error rate |
+| --- | ---: | ---: |
+| Fine-tuned TrOCR | 20 (51.3%) | 27.5% |
+| Qwen3-VL 2B | 2 (5.1%) | 0.7% |
+
+This single example used unedited output and ignored case, punctuation and line breaks. Qwen3-VL still read “Why” as “way” and “those” as “these”. Review the editable transcript before exporting.
+
+**Try it locally** with Ollama. Run `ollama pull qwen3-vl:2b` once, keep Ollama running, upload a file and choose **Vision OCR · Qwen3-VL** → **Read file**. Pages stay on your computer. No paid API or handwriting-specific training is needed for this reader. CPU processing can take minutes per page. **Auto** still uses the existing reader selection, and all four handwriting generators work with either transcript.
+
 ## Run locally
 
 Use Python 3.13 from the project directory. On Windows, run these commands in PowerShell.
@@ -15,7 +28,7 @@ python -m venv .venv
 Open [Inkbook](http://127.0.0.1:5132). On macOS or Linux use .venv/bin/python in place of the Windows interpreter path.
 
 1. Print [Sample.pdf](Sample.pdf). Write one character per box in dark ink. Scan upright and crop to the paper edges.
-2. Upload the completed sheet in the first field. Multiple sheets add variations.
+2. Upload the completed sheet under **Handwriting settings**. Multiple sheets add variations.
 3. Upload a PDF, PNG or JPEG and select **Read file**, or type into the transcript box. Reading a file replaces the transcript.
 4. Correct recognition errors. The live preview refreshes after a short pause. Open **Handwriting settings** to change the model or attach a sample sheet.
 5. Move **Letter spacing** to adjust gaps inside words and **Word spacing** to change the gap between words. **Ink intensity** adjusts every page from 40% to 160%. **Stroke smoothness** rounds uneven edges across all pages. Set it to 0% for the previous rendering or increase it toward 100% for softer curves. **Reset sliders** restores Option D (55% smoothness, a 46% blend of rounded contours with softened strokes), balanced ink at 100%, calibrated letter spacing and 6-point word spacing.
@@ -136,5 +149,6 @@ or repeated gaps. It reads each detected row left to right, separating cells
 with a slash. It does not recreate a table in the exported PDF. Pages without
 a reliable ruling pattern use the original line detector. Check borderless
 columns, short labels, equations and cropped margins before export.
+Run `python check_vision.py` for simulated Ollama responses and error handling.
 Run `python check_layout.py` for synthetic curvature, blank ruling and column
 tests. The layout step runs at inference time and needs no new weights.

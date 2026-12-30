@@ -94,7 +94,15 @@ def read():
     upload=validate_source(request.files.get("source"))
     path=transcript_path(upload)
     mode=request.form.get("reader","auto")
-    if mode not in ("auto","standard","hand","original"):raise ValueError("Unknown reader.")
+    if mode not in ("auto","standard","hand","original","vision"):raise ValueError("Unknown reader.")
+    if mode=="vision":
+        from vision_reader import MODEL as vision_model, transcribe
+        parts=[]
+        for page in pages(upload):
+            parts.append(transcribe(page))
+            if sum(map(len,parts))+2*(len(parts)-1)>12000:
+                raise ValueError("Transcript exceeds 12,000 characters. Use fewer pages.")
+        return jsonify(text="\n\n".join(parts),reader="Local vision OCR ("+vision_model+")")
     if mode=="auto" and path.is_file():
         return jsonify(text=path.read_text(encoding="utf8"),reader="Saved transcript")
     ready=all((MODEL/f).is_file() for f in ("pytorch_model.bin","config.json","sentencepiece.bpe.model"))
