@@ -113,6 +113,9 @@ def typeset(parts,token,tracking=0):
         ly,lx=np.where(left[band]>90)
         ry,rx=np.where(right[band]>90)
         overlap=min(4,right.shape[1]//6,left.shape[1]//6) + min(-tracking,right.shape[1]//5,left.shape[1]//5)
+        # Leave room for the open c and the upper loop of g before the next stem.
+        if token[j-1] in 'cg' and token[j-1] in replacements():
+            overlap-=6
         overlap-=tracking if tracking>0 else 0
         result=np.pad(left,((0,0),(0,right.shape[1]-overlap)))
         start=left.shape[1]-overlap
@@ -156,7 +159,7 @@ def generate(token,rng,hybrid=False,tuned=False,tracking=0):
             a=.65*ref+.35*np.clip((a-.12)/.84,0,1)*np.minimum(1,support+.18)
         width=widths[c]
         if tuned and c in replacements():
-            width=dict(t=15,s=13,b=14,r=18,p=12,d=16,y=11)[c]
+            width=dict(t=15,s=13,b=14,r=18,p=12,d=16,y=11,c=13,g=12,O=18)[c]
         w=round(width*rng.uniform(2.84,3.12)*factors.get(c,1))
         g=cv2.resize(a,(w,147),interpolation=cv2.INTER_CUBIC)
         if not factors:g=.56*g+.44*cv2.dilate(g,np.ones((3,3),np.uint8))

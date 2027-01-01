@@ -101,9 +101,11 @@ Validation uses 30 case-insensitive word types from the development set. Test wo
 
 Test scores concern normalized character masks. They exclude PDF postprocessing, saved word retrieval, and letter spacing. Segmentation widths were fitted before splitting, and the test words have been examined in earlier experiments. Use independent pages for a fresh end-to-end assessment. Original checkpoints are retained for training and comparison only.
 
-## Customize lowercase t, s, b, r, p, y and d
+## Customize lowercase t, s, b, r, p, y, d, c, g and uppercase O
 
 Run the tuning experiment first. To update only selected letters, supply a private photo and a JSON file containing just those letters. Each key maps to a baseline and example list. Each example contains left pixel, exclusive right pixel, word, zero-based character index and optionally a baseline override. Include an isolated example for each letter. For instance, `{"d":[187,[[187,267,"d",0],[449,499,"day",0]]]}` illustrates the format. Adjust coordinates for your own photo.
+
+For faint ruled scans, add `--faint` to reduce notebook lines and adjust contrast per crop. Labels are case-sensitive. Use uppercase O for the letter, distinct from lowercase o and digit 0. Include the full loop below the baseline when cropping g.
 
 Run `python update_letters.py --image data/yd.png --boxes data/yd.json` and restart Inkbook. Without arguments the script reads data/letter_update.png and data/letter_boxes.json. Use --output with a private staging folder to inspect checkpoints before installation. The trainer starts from each current data/letters checkpoint or its tuned data/search fallback. Only the supplied embedding rows change across ANN, CNN + LSTM, CNN and RNN. Existing masks for other letters are retained. The renderer bypasses stored words containing customized letters. Repeating the command continues fine-tuning. Search scores describe the earlier models, before these optional updates.
 

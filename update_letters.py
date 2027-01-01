@@ -5,7 +5,8 @@ from hybrid import inputs,run,t
 from tuned import load
 
 def main():
-    parser=argparse.ArgumentParser(description="Update selected lowercase embeddings, keeping prior custom letters.")
+    parser=argparse.ArgumentParser(description="Update selected case-sensitive embeddings, keeping prior custom letters.")
+    parser.add_argument("--faint",action="store_true",help="Suppress notebook ruling and normalize faint ink per crop")
     parser.add_argument("--image",default="data/letter_update.png")
     parser.add_argument("--boxes",type=Path,default=Path("data/letter_boxes.json"))
     parser.add_argument("--output",type=Path,default=Path("data/letters"))
@@ -17,6 +18,9 @@ def main():
     gray=im[:,:,2]
     diff=cv2.subtract(cv2.GaussianBlur(gray,(0,0),9),gray)
     ink=np.clip((diff.astype(float)-21)*2.8,0,255).astype('uint8')
+    if args.faint:
+        rule=cv2.morphologyEx(diff,cv2.MORPH_OPEN,np.ones((1,48),np.uint8))
+        ink=cv2.subtract(diff,rule)
     spec=json.loads(args.boxes.read_text(encoding="utf-8-sig"))
     rows=[]
     for c,(base,boxes) in spec.items():
@@ -25,14 +29,17 @@ def main():
      for l,r,w,j,*override in boxes:
         baseline=override[0] if override else base
         if w[j]!=c: raise ValueError(f"Check the letter index in {w}")
-        above=80 if c=='d' else 68
-        below={'y':82,'p':49}.get(c,12)
+        above=80 if c in 'dO' else 68
+        below={'g':87,'y':82,'p':49}.get(c,12)
         crop=ink[max(0,baseline-above):baseline+below,l:r]
+        if args.faint:
+            peak=max(15,np.percentile(crop,99))
+            crop=np.clip((crop.astype(float)-.24*peak)*255/(.66*peak),0,255).astype('uint8')
         y,x=np.where(crop>70)
         if not len(x): raise ValueError(f"No ink detected for {w}")
         g=crop[y.min():y.max()+1,x.min():x.max()+1]
-        h={'t':21,'s':17,'b':22,'r':16,'p':30,'d':22,'y':33}[c]
-        top=30-h+{'p':11,'y':18}.get(c,0)
+        h={'t':21,'s':17,'b':22,'r':16,'p':30,'d':22,'y':33,'c':15,'g':32,'O':23}[c]
+        top=30-h+{'p':11,'y':18,'g':18}.get(c,0)
         mask=np.zeros((49,16),np.float32)
         mask[top:top+h]=cv2.resize(g,(16,h),interpolation=cv2.INTER_AREA)/255
         rows.append((w,j,mask))
